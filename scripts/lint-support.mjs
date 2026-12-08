@@ -123,11 +123,12 @@ export function loadBaseline() {
 }
 
 /**
+ * @param {string} root
  * @param {string[]} args
  */
-function git(args) {
+function git(root, args) {
   return spawnSync("git", args, {
-    cwd: repoRoot,
+    cwd: root,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -166,16 +167,33 @@ export function classifyAncestorResult(input) {
 
 /**
  * Baseline on origin/main. Null only when that commit is known not to have the file yet.
+ * Fetch only when the local origin/main ref is missing. A depth-limited fetch
+ * writes a repository-wide shallow boundary, so pass --depth=1 only when this
+ * clone is already shallow.
+ * @param {{ root?: string, runGit?: (args: string[]) => { status: number | null, stdout?: string, stderr?: string } }} [options]
  * @returns {ReturnType<typeof validateBaseline> | null}
  */
-export function ancestorBaseline() {
-  const fetched = git(["fetch", "--depth=1", "origin", "main"]);
+export function ancestorBaseline(options = {}) {
+  const root = options.root ?? repoRoot;
+  const runGit = options.runGit ?? ((args) => git(root, args));
+  const resolved = runGit(["rev-parse", "--verify", "--quiet", "origin/main"]);
+  let fetchOk = true;
+  if (resolved.status !== 0) {
+    const shallow = runGit(["rev-parse", "--is-shallow-repository"]);
+    const isShallow = (shallow.stdout ?? "").trim() === "true";
+    const fetched = runGit(
+      isShallow
+        ? ["fetch", "--depth=1", "origin", "main"]
+        : ["fetch", "origin", "main"],
+    );
+    fetchOk = fetched.status === 0;
+  }
   const hasMain =
-    git(["rev-parse", "--verify", "--quiet", "origin/main"]).status === 0;
-  const shown = git(["show", "origin/main:baseline/lint.json"]);
+    runGit(["rev-parse", "--verify", "--quiet", "origin/main"]).status === 0;
+  const shown = runGit(["show", "origin/main:baseline/lint.json"]);
   const classified = classifyAncestorResult({
     hasMain,
-    fetchOk: fetched.status === 0,
+    fetchOk,
     showStatus: shown.status ?? 1,
     stderr: shown.stderr ?? "",
     stdout: shown.stdout ?? "",

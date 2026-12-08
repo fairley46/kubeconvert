@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
-import { classifyAncestorResult } from "../scripts/lint-support.mjs";
+import {
+  ancestorBaseline,
+  classifyAncestorResult,
+} from "../scripts/lint-support.mjs";
 
 const missingOnDisk =
   "fatal: path 'baseline/lint.json' exists on disk, but not in 'origin/main'\n";
@@ -49,4 +56,60 @@ test("a fetched main with the file returns its contents", () => {
     stdout: '{"eslint":{}}\n',
   });
   assert.deepEqual(result, { baseline: '{"eslint":{}}\n' });
+});
+
+test("a full clone that already has origin/main does not fetch or become shallow", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "kubeconvert-baseline-"));
+  const run = (args) =>
+    spawnSync("git", args, {
+      cwd: dir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  try {
+    assert.equal(run(["init", "-b", "main"]).status, 0);
+    assert.equal(
+      run(["config", "user.email", "baseline-test@example.com"]).status,
+      0,
+    );
+    assert.equal(run(["config", "user.name", "baseline-test"]).status, 0);
+    mkdirSync(path.join(dir, "baseline"));
+    writeFileSync(
+      path.join(dir, "baseline", "lint.json"),
+      `${JSON.stringify({ eslint: {}, prettier: {}, unused: {} }, null, 2)}\n`,
+    );
+    assert.equal(run(["add", "baseline/lint.json"]).status, 0);
+    const committed = run(["commit", "-m", "add baseline"]);
+    assert.equal(committed.status, 0, committed.stderr);
+    assert.equal(
+      run(["update-ref", "refs/remotes/origin/main", "HEAD"]).status,
+      0,
+    );
+    assert.equal(
+      run(["rev-parse", "--is-shallow-repository"]).stdout.trim(),
+      "false",
+    );
+
+    /** @type {string[][]} */
+    const calls = [];
+    const baseline = ancestorBaseline({
+      root: dir,
+      runGit(args) {
+        calls.push(args);
+        return run(args);
+      },
+    });
+
+    assert.equal(
+      calls.some((args) => args[0] === "fetch"),
+      false,
+    );
+    assert.deepEqual(baseline, { eslint: {}, prettier: {}, unused: {} });
+    assert.equal(
+      run(["rev-parse", "--is-shallow-repository"]).stdout.trim(),
+      "false",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
