@@ -11,7 +11,7 @@
     "build": "npm run --workspaces --if-present build",
     "test": "npm run build && node --test tests/**/*.test.mjs",
     "test:coverage": "npm run build && node --experimental-test-coverage --test-coverage-include='packages/engine/dist/**/*.js' --test-coverage-exclude='packages/engine/dist/repository-export.js' --test-coverage-lines=99 --test tests/**/*.test.mjs",
-    "verify": "npm run test:coverage",
+    "verify": "node scripts/verify-static.mjs && npm run test:coverage",
     "ci": "npm run test:coverage",
     "kubeconvert": "npm --workspace @kubeconvert/bin run run --",
     "mcp:start": "npm --workspace @kubeconvert/bin run mcp",
@@ -22,6 +22,13 @@
     "demo": "bash scripts/demo.sh"
   },
   "devDependencies": {
-    "typescript": "^5.8.2"
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^16.5.0",
+    "knip": "^5.88.1",
+    "prettier": "^3.10.2",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.75.0"
   }
 }

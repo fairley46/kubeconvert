@@ -1,0 +1,77 @@
+{
+  "eslint": {
+    "packages/engine/src/decision.ts": {
+      "reason": "Regular expressions escape quotes that are already safe in the string. Remove the unnecessary backslashes and delete this entry.",
+      "rules": ["no-useless-escape"]
+    },
+    "packages/engine/src/maps.ts": {
+      "reason": "Regular expressions escape quotes that are already safe in the string. Remove the unnecessary backslashes and delete this entry.",
+      "rules": ["no-useless-escape"]
+    },
+    "packages/engine/src/repository-export.ts": {
+      "reason": "Unused imports readFile, writeFile, and relative, and the initial json assignment is overwritten on every path. Remove those imports and the unused initializer, then delete this entry.",
+      "rules": ["@typescript-eslint/no-unused-vars", "no-useless-assignment"]
+    },
+    "tests/discovery.test.mjs": {
+      "reason": "The SSH adapter test assigns the connection argument to `_` and never reads it. Delete that binding and delete this entry.",
+      "rules": ["no-unused-vars"]
+    },
+    "tests/generate-export-maps.test.mjs": {
+      "reason": "Assertions match report text with regular expressions that contain consecutive spaces. Replace each run with a quantifier and delete this entry.",
+      "rules": ["no-regex-spaces"]
+    }
+  },
+  "prettier": {
+    "README.md": "This README was written before Prettier. Run `prettier --write README.md` and delete this entry.",
+    "apps/bin/src/doctor.ts": "This source file was written before Prettier. Run `prettier --write apps/bin/src/doctor.ts` and delete this entry.",
+    "apps/bin/src/kubeconvert.ts": "This source file was written before Prettier. Run `prettier --write apps/bin/src/kubeconvert.ts` and delete this entry.",
+    "apps/cli/src/cli.ts": "This source file was written before Prettier. Run `prettier --write apps/cli/src/cli.ts` and delete this entry.",
+    "apps/cli/src/wizard.ts": "This source file was written before Prettier. Run `prettier --write apps/cli/src/wizard.ts` and delete this entry.",
+    "apps/cli/tsconfig.json": "This tsconfig was written before Prettier. Run `prettier --write apps/cli/tsconfig.json` and delete this entry.",
+    "apps/mcp/src/index.ts": "This source file was written before Prettier. Run `prettier --write apps/mcp/src/index.ts` and delete this entry.",
+    "apps/mcp/tsconfig.json": "This tsconfig was written before Prettier. Run `prettier --write apps/mcp/tsconfig.json` and delete this entry.",
+    "packages/engine/src/business-impact.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/business-impact.ts` and delete this entry.",
+    "packages/engine/src/cutover.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/cutover.ts` and delete this entry.",
+    "packages/engine/src/decision.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/decision.ts` and delete this entry.",
+    "packages/engine/src/decompose.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/decompose.ts` and delete this entry.",
+    "packages/engine/src/discovery.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/discovery.ts` and delete this entry.",
+    "packages/engine/src/errors.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/errors.ts` and delete this entry.",
+    "packages/engine/src/execution-workflow.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/execution-workflow.ts` and delete this entry.",
+    "packages/engine/src/export.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/export.ts` and delete this entry.",
+    "packages/engine/src/generate.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/generate.ts` and delete this entry.",
+    "packages/engine/src/glossary.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/glossary.ts` and delete this entry.",
+    "packages/engine/src/graph.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/graph.ts` and delete this entry.",
+    "packages/engine/src/intake.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/intake.ts` and delete this entry.",
+    "packages/engine/src/maps.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/maps.ts` and delete this entry.",
+    "packages/engine/src/orchestrator.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/orchestrator.ts` and delete this entry.",
+    "packages/engine/src/preflight.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/preflight.ts` and delete this entry.",
+    "packages/engine/src/profile.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/profile.ts` and delete this entry.",
+    "packages/engine/src/repository-export.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/repository-export.ts` and delete this entry.",
+    "packages/engine/src/revision.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/revision.ts` and delete this entry.",
+    "packages/engine/src/source-analysis.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/source-analysis.ts` and delete this entry.",
+    "packages/engine/src/types.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/types.ts` and delete this entry.",
+    "packages/engine/src/validate.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/validate.ts` and delete this entry.",
+    "packages/engine/src/vendor.ts": "This source file was written before Prettier. Run `prettier --write packages/engine/src/vendor.ts` and delete this entry.",
+    "tests/decision.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/decision.test.mjs` and delete this entry.",
+    "tests/decompose-branches.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/decompose-branches.test.mjs` and delete this entry.",
+    "tests/decompose.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/decompose.test.mjs` and delete this entry.",
+    "tests/discovery.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/discovery.test.mjs` and delete this entry.",
+    "tests/e2e-cli-billing.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/e2e-cli-billing.test.mjs` and delete this entry.",
+    "tests/errors.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/errors.test.mjs` and delete this entry.",
+    "tests/execution-workflow.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/execution-workflow.test.mjs` and delete this entry.",
+    "tests/generate-export-maps.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/generate-export-maps.test.mjs` and delete this entry.",
+    "tests/graph.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/graph.test.mjs` and delete this entry.",
+    "tests/intake.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/intake.test.mjs` and delete this entry.",
+    "tests/integration-pipeline.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/integration-pipeline.test.mjs` and delete this entry.",
+    "tests/orchestrator-branches.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/orchestrator-branches.test.mjs` and delete this entry.",
+    "tests/preflight.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/preflight.test.mjs` and delete this entry.",
+    "tests/repository-export.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/repository-export.test.mjs` and delete this entry.",
+    "tests/roadmap-features.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/roadmap-features.test.mjs` and delete this entry.",
+    "tests/validate-branches.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/validate-branches.test.mjs` and delete this entry.",
+    "tests/validate.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/validate.test.mjs` and delete this entry.",
+    "tests/vendor.test.mjs": "This source file was written before Prettier. Run `prettier --write tests/vendor.test.mjs` and delete this entry."
+  },
+  "unused": {
+    "packages/engine/src/repository-export.ts": "Unused imports readFile, writeFile, and relative. Remove those imports and delete this entry."
+  }
+}

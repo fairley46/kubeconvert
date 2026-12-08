@@ -1,0 +1,227 @@
+import { spawnSync } from "node:child_process";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const repoRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+);
+const baselinePath = path.join(repoRoot, "baseline", "lint.json");
+
+export const UNUSED_CODES = new Set(["6133", "6192", "6196", "6198", "6199"]);
+
+const SKIP_DIRS = new Set([
+  "node_modules",
+  "dist",
+  "coverage",
+  "artifacts",
+  "release",
+  ".git",
+]);
+
+/**
+ * @param {string} file
+ */
+export function normalize(file) {
+  return file.split(path.sep).join("/");
+}
+
+/**
+ * @param {string} dir
+ * @param {string[]} out
+ */
+function walk(dir, out) {
+  for (const name of readdirSync(dir)) {
+    if (SKIP_DIRS.has(name)) continue;
+    const abs = path.join(dir, name);
+    if (statSync(abs).isDirectory()) walk(abs, out);
+    else out.push(abs);
+  }
+  return out;
+}
+
+export function sourceFiles() {
+  return walk(repoRoot, []);
+}
+
+/**
+ * @param {unknown} value
+ * @param {string} label
+ * @returns {asserts value is Record<string, unknown>}
+ */
+function assertObject(value, label) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`${label} must be a JSON object.`);
+  }
+}
+
+/**
+ * @param {unknown} data
+ */
+function validateBaseline(data) {
+  assertObject(data, "baseline/lint.json");
+  const allowed = new Set(["eslint", "prettier", "unused"]);
+  for (const key of Object.keys(data)) {
+    if (!allowed.has(key)) {
+      throw new Error(
+        `baseline/lint.json has unknown key "${key}". Use eslint, prettier, and unused.`,
+      );
+    }
+  }
+  for (const section of allowed) {
+    if (!(section in data)) {
+      throw new Error(`baseline/lint.json is missing the "${section}" object.`);
+    }
+  }
+  assertObject(data.eslint, "baseline eslint");
+  assertObject(data.prettier, "baseline prettier");
+  assertObject(data.unused, "baseline unused");
+
+  for (const [file, entry] of Object.entries(data.eslint)) {
+    assertObject(entry, `eslint baseline entry ${file}`);
+    const keys = Object.keys(entry);
+    if (keys.some((key) => key !== "reason" && key !== "rules")) {
+      throw new Error(
+        `eslint baseline entry ${file} only allows "reason" and "rules".`,
+      );
+    }
+    if (typeof entry.reason !== "string" || entry.reason.trim() === "") {
+      throw new Error(`eslint baseline entry ${file} needs a reason.`);
+    }
+    if (
+      !Array.isArray(entry.rules) ||
+      entry.rules.length === 0 ||
+      entry.rules.some((rule) => typeof rule !== "string" || rule.trim() === "")
+    ) {
+      throw new Error(
+        `eslint baseline entry ${file} needs the rule ids it still exempts.`,
+      );
+    }
+  }
+  for (const section of ["prettier", "unused"]) {
+    for (const [file, reason] of Object.entries(data[section])) {
+      if (typeof reason !== "string" || reason.trim() === "") {
+        throw new Error(`${section} baseline entry ${file} needs a reason.`);
+      }
+    }
+  }
+  return data;
+}
+
+export function loadBaseline() {
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(baselinePath, "utf8"));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Could not read baseline/lint.json. ${message}`, {
+      cause: error,
+    });
+  }
+  return validateBaseline(parsed);
+}
+
+/**
+ * Baseline files that exist on origin/main. Null when this list is being introduced.
+ * @returns {ReturnType<typeof validateBaseline> | null}
+ */
+export function ancestorBaseline() {
+  const spec = "origin/main:baseline/lint.json";
+  const show = () =>
+    spawnSync("git", ["show", spec], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  let result = show();
+  if (result.status !== 0) {
+    spawnSync("git", ["fetch", "--depth=1", "origin", "main"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      stdio: "ignore",
+    });
+    result = show();
+  }
+  if (result.status !== 0) return null;
+  return validateBaseline(JSON.parse(result.stdout));
+}
+
+/**
+ * @param {ReturnType<typeof validateBaseline>} current
+ * @param {ReturnType<typeof validateBaseline> | null} ancestor
+ * @returns {string[]}
+ */
+export function baselineGrowth(current, ancestor) {
+  if (!ancestor) return [];
+  /** @type {string[]} */
+  const problems = [];
+  for (const [file, entry] of Object.entries(current.eslint)) {
+    const previous = ancestor.eslint[file];
+    if (!previous) {
+      problems.push(
+        `The eslint baseline only shrinks. Do not add ${file}. Fix the ESLint errors in that file instead of ignoring it.`,
+      );
+      continue;
+    }
+    for (const rule of entry.rules) {
+      if (!previous.rules.includes(rule)) {
+        problems.push(
+          `The eslint baseline only shrinks. Do not ignore ${rule} in ${file}. Fix that ESLint error in the file.`,
+        );
+      }
+    }
+  }
+  for (const file of Object.keys(current.prettier)) {
+    if (!ancestor.prettier[file]) {
+      problems.push(
+        `The prettier baseline only shrinks. Do not add ${file}. Run \`prettier --write ${file}\` and keep the file out of the baseline.`,
+      );
+    }
+  }
+  for (const file of Object.keys(current.unused)) {
+    if (!ancestor.unused[file]) {
+      problems.push(
+        `The unused baseline only shrinks. Do not add ${file}. Remove the unused locals and parameters in that file.`,
+      );
+    }
+  }
+  return problems;
+}
+
+/**
+ * @param {string} output
+ * @param {string} cwd
+ */
+export function parseTscOutput(output, cwd) {
+  /** @type {{ rel: string | null, code: string, message: string, line: string }[]} */
+  const errors = [];
+  for (const line of output.split("\n")) {
+    const located = line.match(/^(.*?)\((\d+),(\d+)\): error TS(\d+): (.*)$/);
+    if (located) {
+      const abs = path.resolve(cwd, located[1]);
+      errors.push({
+        rel: normalize(path.relative(repoRoot, abs)),
+        code: located[4],
+        message: located[5],
+        line,
+      });
+      continue;
+    }
+    const bare = line.match(/^error TS(\d+): (.*)$/);
+    if (bare) {
+      errors.push({ rel: null, code: bare[1], message: bare[2], line });
+    }
+  }
+  return errors;
+}
+
+/**
+ * @param {{ rel: string | null, message: string }} error
+ */
+export function unusedFix(error) {
+  const name = error.message.match(/^'([^']+)'/)?.[1];
+  const what = name ? `\`${name}\`` : "the unused declaration";
+  const where = error.rel ?? "the file reported above";
+  return `Remove unused ${what} in ${where}. Delete the import or local, or prefix an unused callback parameter with _.`;
+}
