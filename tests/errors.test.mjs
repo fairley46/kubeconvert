@@ -67,7 +67,7 @@ test("toUserFacingError provides title and next steps for non-technical users", 
       code: "INPUT_MISSING",
       message: "runtime_file is required",
     }),
-    { operation: "MIGRATION_GENERATION_FAILED" }
+    { operation: "MIGRATION_GENERATION_FAILED" },
   );
 
   assert.equal(user.code, "INPUT_MISSING");
@@ -108,6 +108,6 @@ test("runMigrationPipeline fails with INPUT_MISSING for snapshot mode without ru
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_MISSING");
       return true;
-    }
+    },
   );
 });

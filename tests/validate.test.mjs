@@ -3,13 +3,19 @@ import test from "node:test";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { validateBundle, validateBundleDirectory } from "../packages/engine/dist/validate.js";
+import {
+  validateBundle,
+  validateBundleDirectory,
+} from "../packages/engine/dist/validate.js";
 
 test("validateBundle enforces probes and human signoff requirement", () => {
   const bundle = {
     artifacts: [
       { path: "helm/values.yaml", content: "components:\n- id: api" },
-      { path: "helm/templates/workloads.yaml", content: "readinessProbe:\nsecurityContext:" },
+      {
+        path: "helm/templates/workloads.yaml",
+        content: "readinessProbe:\nsecurityContext:",
+      },
       { path: "docker/api/Dockerfile", content: "FROM alpine\nUSER app\n" },
     ],
   };

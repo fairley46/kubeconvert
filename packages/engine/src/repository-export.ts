@@ -1,5 +1,13 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm, mkdir, writeFile, copyFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  mkdir,
+  writeFile,
+  copyFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { promisify } from "node:util";
@@ -29,7 +37,12 @@ type ApiResponse = {
 const execFileAsync = promisify(execFile);
 const GIT_TIMEOUT_MS = 30_000;
 
-function assertMatches(input: string, pattern: RegExp, field: string, hint: string): void {
+function assertMatches(
+  input: string,
+  pattern: RegExp,
+  field: string,
+  hint: string,
+): void {
   if (pattern.test(input)) return;
   throw new KubeConvertError({
     code: "INPUT_INVALID",
@@ -43,32 +56,32 @@ function validateRepositoryRequest(request: RepositoryExportRequest): void {
     request.owner,
     /^[a-zA-Z0-9_.\-/]{1,128}$/,
     "export owner",
-    "Use letters, numbers, dash, underscore, dot, slash."
+    "Use letters, numbers, dash, underscore, dot, slash.",
   );
   assertMatches(
     request.repository,
     /^[a-zA-Z0-9_.-]{1,128}$/,
     "export repository",
-    "Use letters, numbers, dash, underscore, dot."
+    "Use letters, numbers, dash, underscore, dot.",
   );
   assertMatches(
     desiredBranchName(request),
     /^[a-zA-Z0-9_./-]{1,255}$/,
     "export branch",
-    "Use letters, numbers, dash, underscore, dot, slash."
+    "Use letters, numbers, dash, underscore, dot, slash.",
   );
   assertMatches(
     targetBranchName(request),
     /^[a-zA-Z0-9_./-]{1,255}$/,
     "export target branch",
-    "Use letters, numbers, dash, underscore, dot, slash."
+    "Use letters, numbers, dash, underscore, dot, slash.",
   );
   if (request.executionTokenEnvVar) {
     assertMatches(
       request.executionTokenEnvVar,
       /^[A-Z_][A-Z0-9_]{1,127}$/,
       "export token env var",
-      "Use uppercase env var format, for example GITHUB_TOKEN."
+      "Use uppercase env var format, for example GITHUB_TOKEN.",
     );
   }
 }
@@ -91,11 +104,16 @@ function defaultWebBaseUrl(request: RepositoryExportRequest): string {
   return "https://gitlab.com";
 }
 
-function resolveExecutionPolicy(request: RepositoryExportRequest): ExecutionPolicy {
+function resolveExecutionPolicy(
+  request: RepositoryExportRequest,
+): ExecutionPolicy {
   const requested = !(request.dryRun ?? true);
-  const tokenEnvVar = request.executionTokenEnvVar ?? (request.provider === "github" ? "GITHUB_TOKEN" : "GITLAB_TOKEN");
+  const tokenEnvVar =
+    request.executionTokenEnvVar ??
+    (request.provider === "github" ? "GITHUB_TOKEN" : "GITLAB_TOKEN");
   const token = process.env[tokenEnvVar];
-  const policyEnabled = process.env.KUBECONVERT_ENABLE_EXPORT_EXECUTION === "true";
+  const policyEnabled =
+    process.env.KUBECONVERT_ENABLE_EXPORT_EXECUTION === "true";
   const reference = `${request.owner}/${request.repository}@${desiredBranchName(request)}`;
 
   if (!requested) {
@@ -137,7 +155,10 @@ function resolveExecutionPolicy(request: RepositoryExportRequest): ExecutionPoli
   };
 }
 
-function makeBaseActions(request: RepositoryExportRequest, status: RepositoryExportAction["status"]): RepositoryExportAction[] {
+function makeBaseActions(
+  request: RepositoryExportRequest,
+  status: RepositoryExportAction["status"],
+): RepositoryExportAction[] {
   return [
     {
       kind: "create-repository",
@@ -156,7 +177,10 @@ function makeBaseActions(request: RepositoryExportRequest, status: RepositoryExp
     },
     {
       kind: "open-merge-request",
-      description: request.provider === "github" ? "Open pull request" : "Open merge request",
+      description:
+        request.provider === "github"
+          ? "Open pull request"
+          : "Open merge request",
       status,
     },
   ];
@@ -167,7 +191,7 @@ async function apiRequest(
   method: string,
   url: string,
   token: string,
-  body?: Record<string, unknown>
+  body?: Record<string, unknown>,
 ): Promise<ApiResponse> {
   const response = await fetch(url, {
     method,
@@ -189,16 +213,23 @@ async function apiRequest(
   return { status: response.status, json, text };
 }
 
-function visibilityToGitLab(value?: "private" | "internal" | "public"): "private" | "internal" | "public" {
+function visibilityToGitLab(
+  value?: "private" | "internal" | "public",
+): "private" | "internal" | "public" {
   return value ?? "private";
 }
 
-function visibilityToGitHubPrivate(value?: "private" | "internal" | "public"): boolean {
+function visibilityToGitHubPrivate(
+  value?: "private" | "internal" | "public",
+): boolean {
   if (!value) return true;
   return value !== "public";
 }
 
-async function ensureGitHubRepository(request: RepositoryExportRequest, token: string): Promise<void> {
+async function ensureGitHubRepository(
+  request: RepositoryExportRequest,
+  token: string,
+): Promise<void> {
   const apiBase = request.providerApiBaseUrl ?? defaultApiBaseUrl(request);
   const repoUrl = `${apiBase}/repos/${encodeURIComponent(request.owner)}/${encodeURIComponent(request.repository)}`;
   const existing = await apiRequest("GET", repoUrl, token);
@@ -231,7 +262,10 @@ async function ensureGitHubRepository(request: RepositoryExportRequest, token: s
   });
 }
 
-async function ensureGitLabProject(request: RepositoryExportRequest, token: string): Promise<void> {
+async function ensureGitLabProject(
+  request: RepositoryExportRequest,
+  token: string,
+): Promise<void> {
   const apiBase = request.providerApiBaseUrl ?? defaultApiBaseUrl(request);
   const projectPath = `${request.owner}/${request.repository}`;
   const projectEncoded = encodeURIComponent(projectPath);
@@ -258,8 +292,7 @@ async function ensureGitLabProject(request: RepositoryExportRequest, token: stri
   throw new KubeConvertError({
     code: "PIPELINE_FAILED",
     message: `GitLab project create failed with status ${created.status}.`,
-    hint:
-      "For group-owned projects, pre-create the project or provide a token scoped to create projects in target namespace.",
+    hint: "For group-owned projects, pre-create the project or provide a token scoped to create projects in target namespace.",
   });
 }
 
@@ -271,7 +304,10 @@ async function gitExec(args: string[], cwd: string): Promise<void> {
   });
 }
 
-async function copyDirectoryRecursive(sourceDir: string, destinationDir: string): Promise<void> {
+async function copyDirectoryRecursive(
+  sourceDir: string,
+  destinationDir: string,
+): Promise<void> {
   await mkdir(destinationDir, { recursive: true });
   const entries = await readdir(sourceDir, { withFileTypes: true });
   for (const entry of entries) {
@@ -286,7 +322,10 @@ async function copyDirectoryRecursive(sourceDir: string, destinationDir: string)
   }
 }
 
-function remoteUrlWithToken(request: RepositoryExportRequest, token: string): string {
+function remoteUrlWithToken(
+  request: RepositoryExportRequest,
+  token: string,
+): string {
   const webBase = request.providerWebBaseUrl ?? defaultWebBaseUrl(request);
   const stripped = webBase.replace(/^https?:\/\//, "");
   const escapedToken = encodeURIComponent(token);
@@ -296,25 +335,48 @@ function remoteUrlWithToken(request: RepositoryExportRequest, token: string): st
   return `https://oauth2:${escapedToken}@${stripped}/${request.owner}/${request.repository}.git`;
 }
 
-async function pushBundleToRepository(bundleDir: string, request: RepositoryExportRequest, token: string): Promise<void> {
+async function pushBundleToRepository(
+  bundleDir: string,
+  request: RepositoryExportRequest,
+  token: string,
+): Promise<void> {
   const workRoot = await mkdtemp(join(tmpdir(), "kubeconvert-export-"));
   try {
     const repoDir = join(workRoot, "repo");
     await copyDirectoryRecursive(bundleDir, repoDir);
     await gitExec(["init"], repoDir);
-    await gitExec(["config", "user.name", request.commitAuthorName ?? "kubeconvert-bot"], repoDir);
-    await gitExec(["config", "user.email", request.commitAuthorEmail ?? "kubeconvert-bot@local"], repoDir);
+    await gitExec(
+      ["config", "user.name", request.commitAuthorName ?? "kubeconvert-bot"],
+      repoDir,
+    );
+    await gitExec(
+      [
+        "config",
+        "user.email",
+        request.commitAuthorEmail ?? "kubeconvert-bot@local",
+      ],
+      repoDir,
+    );
     await gitExec(["checkout", "-b", desiredBranchName(request)], repoDir);
     await gitExec(["add", "."], repoDir);
     await gitExec(["commit", "-m", "KubeConvert migration bundle"], repoDir);
-    await gitExec(["remote", "add", "origin", remoteUrlWithToken(request, token)], repoDir);
-    await gitExec(["push", "--set-upstream", "origin", desiredBranchName(request)], repoDir);
+    await gitExec(
+      ["remote", "add", "origin", remoteUrlWithToken(request, token)],
+      repoDir,
+    );
+    await gitExec(
+      ["push", "--set-upstream", "origin", desiredBranchName(request)],
+      repoDir,
+    );
   } finally {
     await rm(workRoot, { recursive: true, force: true });
   }
 }
 
-async function openGitHubPullRequest(request: RepositoryExportRequest, token: string): Promise<string | undefined> {
+async function openGitHubPullRequest(
+  request: RepositoryExportRequest,
+  token: string,
+): Promise<string | undefined> {
   const apiBase = request.providerApiBaseUrl ?? defaultApiBaseUrl(request);
   const url = `${apiBase}/repos/${encodeURIComponent(request.owner)}/${encodeURIComponent(request.repository)}/pulls`;
   const response = await apiRequest("POST", url, token, {
@@ -335,7 +397,10 @@ async function openGitHubPullRequest(request: RepositoryExportRequest, token: st
   });
 }
 
-async function openGitLabMergeRequest(request: RepositoryExportRequest, token: string): Promise<string | undefined> {
+async function openGitLabMergeRequest(
+  request: RepositoryExportRequest,
+  token: string,
+): Promise<string | undefined> {
   const apiBase = request.providerApiBaseUrl ?? defaultApiBaseUrl(request);
   const projectPath = `${request.owner}/${request.repository}`;
   const projectEncoded = encodeURIComponent(projectPath);
@@ -359,7 +424,11 @@ async function openGitLabMergeRequest(request: RepositoryExportRequest, token: s
 }
 /* c8 ignore stop */
 
-async function executeExport(bundleDir: string, request: RepositoryExportRequest, token: string): Promise<string | undefined> {
+async function executeExport(
+  bundleDir: string,
+  request: RepositoryExportRequest,
+  token: string,
+): Promise<string | undefined> {
   if (request.provider === "github") {
     await ensureGitHubRepository(request, token);
     await pushBundleToRepository(bundleDir, request, token);
@@ -374,9 +443,13 @@ async function executeExport(bundleDir: string, request: RepositoryExportRequest
 function plannedResult(
   bundle: ArtifactBundle,
   request: RepositoryExportRequest,
-  policy: ExecutionPolicy
+  policy: ExecutionPolicy,
 ): RepositoryExportResult {
-  const status: RepositoryExportAction["status"] = policy.requested ? (policy.allowed ? "executed" : "failed") : "planned";
+  const status: RepositoryExportAction["status"] = policy.requested
+    ? policy.allowed
+      ? "executed"
+      : "failed"
+    : "planned";
   return {
     provider: request.provider,
     dryRun: request.dryRun ?? true,
@@ -398,7 +471,7 @@ function plannedResult(
 
 export function planRepositoryExport(
   bundle: ArtifactBundle,
-  request?: RepositoryExportRequest
+  request?: RepositoryExportRequest,
 ): RepositoryExportResult | undefined {
   if (!request) return undefined;
   if (request.provider !== "github" && request.provider !== "gitlab") {
@@ -422,7 +495,7 @@ export function planRepositoryExport(
 export async function runRepositoryExport(
   bundleDir: string,
   bundle: ArtifactBundle,
-  request?: RepositoryExportRequest
+  request?: RepositoryExportRequest,
 ): Promise<RepositoryExportResult | undefined> {
   if (!request) return undefined;
   const planned = planRepositoryExport(bundle, request);
@@ -434,7 +507,11 @@ export async function runRepositoryExport(
   if (!policy.requested || !policy.allowed || !policy.token) return result;
 
   try {
-    const pullRequestUrl = await executeExport(bundleDir, request, policy.token);
+    const pullRequestUrl = await executeExport(
+      bundleDir,
+      request,
+      policy.token,
+    );
     result.execution = {
       ...result.execution,
       requested: true,
@@ -448,7 +525,8 @@ export async function runRepositoryExport(
     }
     return result;
   } catch (error) {
-    const message = error instanceof Error ? error.message : "unknown export failure";
+    const message =
+      error instanceof Error ? error.message : "unknown export failure";
     result.execution = {
       ...result.execution,
       requested: true,
@@ -460,4 +538,3 @@ export async function runRepositoryExport(
     return result;
   }
 }
-

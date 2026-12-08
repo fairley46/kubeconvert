@@ -1,8 +1,10 @@
 export type WorkloadKind = "Deployment" | "StatefulSet" | "CronJob";
 export type DiscoveryMode = "snapshot" | "ssh" | "local";
-export type MigrationStrategy = "minimal-change" | "balanced" | "aggressive-modernization";
+export type MigrationStrategy =
+  "minimal-change" | "balanced" | "aggressive-modernization";
 
-export type StackType = "java-spring" | "dotnet" | "nodejs" | "python" | "unknown";
+export type StackType =
+  "java-spring" | "dotnet" | "nodejs" | "python" | "unknown";
 
 export type VmConnection = {
   host: string;
@@ -203,7 +205,11 @@ export type RepositoryExportRequest = {
 };
 
 export type RepositoryExportAction = {
-  kind: "create-repository" | "create-branch" | "push-artifacts" | "open-merge-request";
+  kind:
+    | "create-repository"
+    | "create-branch"
+    | "push-artifacts"
+    | "open-merge-request";
   description: string;
   status: "planned" | "skipped" | "executed" | "failed";
 };
@@ -237,7 +243,8 @@ export type BusinessIntake = {
   notes?: string;
 };
 
-export type WorkspaceAssetType = "vm" | "database" | "queue" | "external-service";
+export type WorkspaceAssetType =
+  "vm" | "database" | "queue" | "external-service";
 
 export type WorkspaceAsset = {
   id: string;
@@ -368,7 +375,12 @@ export type PreflightCheck = {
 };
 
 export type VendorDetectionResult = {
-  detected: Array<{ vendor: string; service: string; confidence: number; evidence: string }>;
+  detected: Array<{
+    vendor: string;
+    service: string;
+    confidence: number;
+    evidence: string;
+  }>;
   advisoryOnly: boolean;
   notes: string[];
 };

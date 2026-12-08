@@ -35,7 +35,10 @@ function addEdge(edges: DnaEdge[], edge: DnaEdge): void {
   edges.push(edge);
 }
 
-export function buildVmDnaGraph(migrationId: string, discovery: DiscoveryResult): VmDnaGraph {
+export function buildVmDnaGraph(
+  migrationId: string,
+  discovery: DiscoveryResult,
+): VmDnaGraph {
   const nodes: DnaNode[] = [];
   const edges: DnaEdge[] = [];
   const seenNodes = new Set<string>();
@@ -110,7 +113,9 @@ export function buildVmDnaGraph(migrationId: string, discovery: DiscoveryResult)
   }
 
   for (const connection of discovery.runtime.connections) {
-    const caller = discovery.runtime.processes.find((p) => p.name === connection.processName);
+    const caller = discovery.runtime.processes.find(
+      (p) => p.name === connection.processName,
+    );
     if (!caller) continue;
 
     const callerId = processId(caller);
@@ -148,7 +153,9 @@ export function buildVmDnaGraph(migrationId: string, discovery: DiscoveryResult)
       },
     });
 
-    const process = discovery.runtime.processes.find((p) => job.command.includes(p.name));
+    const process = discovery.runtime.processes.find((p) =>
+      job.command.includes(p.name),
+    );
     if (!process) continue;
 
     addEdge(edges, {

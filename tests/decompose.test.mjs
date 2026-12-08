@@ -65,11 +65,13 @@ test("decomposeRuntime classifies CronJob and StatefulSet correctly", () => {
         command: "node cleanup.js",
         source: "cron",
       },
-    ]
+    ],
   );
 
   const result = decomposeRuntime(discovery);
-  const byName = new Map(result.recommendations.map((item) => [item.componentName, item]));
+  const byName = new Map(
+    result.recommendations.map((item) => [item.componentName, item]),
+  );
 
   assert.equal(byName.get("cleanup-job")?.kind, "CronJob");
   assert.equal(byName.get("invoice-worker")?.kind, "StatefulSet");
@@ -99,7 +101,12 @@ test("decomposeRuntime collapses component ids without slicing", () => {
     namedProcess(3, "---"),
     namedProcess(4, "A".repeat(70)),
   ]);
-  const byName = new Map(decomposeRuntime(discovery).recommendations.map((item) => [item.componentName, item]));
+  const byName = new Map(
+    decomposeRuntime(discovery).recommendations.map((item) => [
+      item.componentName,
+      item,
+    ]),
+  );
 
   assert.equal(byName.get("Foo---Bar!!!")?.componentId, "foo-bar");
   assert.equal(byName.get("Foo---Bar!!!")?.imageTag, "foo-bar:latest");
@@ -121,10 +128,17 @@ test("decomposeRuntime ids a long non-prefix separator run within 500ms", () => 
 test("decomposeRuntime scans a long secret-keyword run in a command within 500ms", () => {
   const command = `${"TOKEN".repeat(20_000)}! PASSWORD=a DB_PASSWORD=b APP_NAME=c`;
   const start = performance.now();
-  const result = decomposeRuntime(buildDiscovery([{ ...namedProcess(1, "launcher"), command }]));
+  const result = decomposeRuntime(
+    buildDiscovery([{ ...namedProcess(1, "launcher"), command }]),
+  );
   const elapsed = performance.now() - start;
   assert.deepEqual(result.recommendations[0]?.secrets, [
-    { name: "DB_PASSWORD", envVarName: "DB_PASSWORD", source: "env-pattern", confidence: 0.7 },
+    {
+      name: "DB_PASSWORD",
+      envVarName: "DB_PASSWORD",
+      source: "env-pattern",
+      confidence: 0.7,
+    },
   ]);
   assert.ok(elapsed < 500, `command secret scan elapsed ${elapsed}ms`);
 });

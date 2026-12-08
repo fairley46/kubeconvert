@@ -39,7 +39,7 @@ test("validateBusinessIntake rejects invalid criticality", () => {
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_INVALID");
       return true;
-    }
+    },
   );
 });
 
@@ -50,7 +50,7 @@ test("validateBusinessIntake rejects non-object payload", () => {
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_INVALID");
       return true;
-    }
+    },
   );
 });
 
@@ -69,7 +69,7 @@ test("validateBusinessIntake rejects missing required string", () => {
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_MISSING");
       return true;
-    }
+    },
   );
 });
 
@@ -90,7 +90,7 @@ test("validateBusinessIntake rejects invalid optional string and arrays/booleans
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_INVALID");
       return true;
-    }
+    },
   );
 
   assert.throws(
@@ -108,7 +108,7 @@ test("validateBusinessIntake rejects invalid optional string and arrays/booleans
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_INVALID");
       return true;
-    }
+    },
   );
 
   assert.throws(
@@ -126,7 +126,7 @@ test("validateBusinessIntake rejects invalid optional string and arrays/booleans
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_INVALID");
       return true;
-    }
+    },
   );
 
   assert.throws(
@@ -144,7 +144,7 @@ test("validateBusinessIntake rejects invalid optional string and arrays/booleans
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_INVALID");
       return true;
-    }
+    },
   );
 });
 
@@ -155,7 +155,9 @@ test("validateApplicationWorkspace accepts valid graph", () => {
       { id: "vm-1", type: "vm", name: "Billing VM" },
       { id: "db-1", type: "database", name: "Billing DB" },
     ],
-    relationships: [{ fromAssetId: "vm-1", toAssetId: "db-1", description: "app -> db" }],
+    relationships: [
+      { fromAssetId: "vm-1", toAssetId: "db-1", description: "app -> db" },
+    ],
   });
   assert.equal(workspace.assets.length, 2);
   assert.equal(workspace.relationships.length, 1);
@@ -173,7 +175,7 @@ test("validateApplicationWorkspace rejects broken relationship", () => {
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_INVALID");
       return true;
-    }
+    },
   );
 });
 
@@ -189,21 +191,23 @@ test("validateApplicationWorkspace rejects invalid shape", () => {
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_INVALID");
       return true;
-    }
+    },
   );
 
   assert.throws(
     () =>
       validateApplicationWorkspace({
         workspaceName: "billing-app",
-        assets: [{ id: "vm-1", type: "vm", name: "Billing VM", description: 10 }],
+        assets: [
+          { id: "vm-1", type: "vm", name: "Billing VM", description: 10 },
+        ],
         relationships: [],
       }),
     (error) => {
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_INVALID");
       return true;
-    }
+    },
   );
 
   assert.throws(
@@ -217,7 +221,7 @@ test("validateApplicationWorkspace rejects invalid shape", () => {
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_INVALID");
       return true;
-    }
+    },
   );
 });
 

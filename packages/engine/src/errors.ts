@@ -39,40 +39,78 @@ export class KubeConvertError extends Error {
   }
 }
 
-const SENSITIVE_KEY_PATTERN = /(token|secret|password|authorization|privatekey|api[_-]?key)/i;
-const TOKEN_LIKE_VALUE_PATTERN = /(gh[pousr]_[a-zA-Z0-9_]+|glpat-[a-zA-Z0-9_-]+)/g;
+const SENSITIVE_KEY_PATTERN =
+  /(token|secret|password|authorization|privatekey|api[_-]?key)/i;
+const TOKEN_LIKE_VALUE_PATTERN =
+  /(gh[pousr]_[a-zA-Z0-9_]+|glpat-[a-zA-Z0-9_-]+)/g;
 
 const CODE_TITLES: Record<KubeConvertErrorCode, string> = {
   INPUT_INVALID: "Some information is in an invalid format.",
   INPUT_MISSING: "Required information is missing.",
   INPUT_CONFLICT: "Two selected options conflict with each other.",
   DISCOVERY_FAILED: "Runtime discovery could not complete.",
-  DISCOVERY_NO_PROCESS_DATA: "KubeConvert could not see running application processes.",
+  DISCOVERY_NO_PROCESS_DATA:
+    "KubeConvert could not see running application processes.",
   PIPELINE_FAILED: "KubeConvert could not complete this migration run.",
   FILE_READ_FAILED: "A required file could not be read.",
   JSON_PARSE_FAILED: "A JSON input file is malformed.",
 };
 
 const CODE_HINTS: Record<KubeConvertErrorCode, string> = {
-  INPUT_INVALID: "Fix the highlighted input and retry. If unsure, use the guided wizard mode.",
-  INPUT_MISSING: "Provide the missing input and run again. The wizard can collect this step-by-step.",
-  INPUT_CONFLICT: "Remove conflicting flags or use one discovery mode at a time.",
-  DISCOVERY_FAILED: "Check VM access, permissions, and command allowlist constraints, then retry.",
-  DISCOVERY_NO_PROCESS_DATA: "Use an account that can inspect process data, or provide a snapshot fallback.",
-  PIPELINE_FAILED: "Retry with validated inputs. If this repeats, share the sanitized details with engineering.",
+  INPUT_INVALID:
+    "Fix the highlighted input and retry. If unsure, use the guided wizard mode.",
+  INPUT_MISSING:
+    "Provide the missing input and run again. The wizard can collect this step-by-step.",
+  INPUT_CONFLICT:
+    "Remove conflicting flags or use one discovery mode at a time.",
+  DISCOVERY_FAILED:
+    "Check VM access, permissions, and command allowlist constraints, then retry.",
+  DISCOVERY_NO_PROCESS_DATA:
+    "Use an account that can inspect process data, or provide a snapshot fallback.",
+  PIPELINE_FAILED:
+    "Retry with validated inputs. If this repeats, share the sanitized details with engineering.",
   FILE_READ_FAILED: "Verify file path, permissions, and existence on disk.",
   JSON_PARSE_FAILED: "Fix JSON syntax and required fields, then retry.",
 };
 
 const CODE_STEPS: Record<KubeConvertErrorCode, string[]> = {
-  INPUT_INVALID: ["Correct the invalid field value.", "Re-run the command or MCP tool.", "Use `--wizard` for guided setup."],
-  INPUT_MISSING: ["Provide the missing input.", "Re-run the command or MCP tool.", "Use `--wizard` if you prefer prompts."],
-  INPUT_CONFLICT: ["Remove one of the conflicting options.", "Re-run with a single mode/configuration."],
-  DISCOVERY_FAILED: ["Check connectivity and permissions.", "Retry discovery.", "Provide snapshot fallback if needed."],
-  DISCOVERY_NO_PROCESS_DATA: ["Validate account permissions for process inspection.", "Retry with snapshot fallback input."],
-  PIPELINE_FAILED: ["Retry once.", "If it fails again, escalate with the sanitized details block."],
-  FILE_READ_FAILED: ["Confirm the file path exists.", "Confirm read permissions.", "Retry after correcting path/permissions."],
-  JSON_PARSE_FAILED: ["Validate JSON syntax.", "Validate required fields.", "Retry after correcting the file."],
+  INPUT_INVALID: [
+    "Correct the invalid field value.",
+    "Re-run the command or MCP tool.",
+    "Use `--wizard` for guided setup.",
+  ],
+  INPUT_MISSING: [
+    "Provide the missing input.",
+    "Re-run the command or MCP tool.",
+    "Use `--wizard` if you prefer prompts.",
+  ],
+  INPUT_CONFLICT: [
+    "Remove one of the conflicting options.",
+    "Re-run with a single mode/configuration.",
+  ],
+  DISCOVERY_FAILED: [
+    "Check connectivity and permissions.",
+    "Retry discovery.",
+    "Provide snapshot fallback if needed.",
+  ],
+  DISCOVERY_NO_PROCESS_DATA: [
+    "Validate account permissions for process inspection.",
+    "Retry with snapshot fallback input.",
+  ],
+  PIPELINE_FAILED: [
+    "Retry once.",
+    "If it fails again, escalate with the sanitized details block.",
+  ],
+  FILE_READ_FAILED: [
+    "Confirm the file path exists.",
+    "Confirm read permissions.",
+    "Retry after correcting path/permissions.",
+  ],
+  JSON_PARSE_FAILED: [
+    "Validate JSON syntax.",
+    "Validate required fields.",
+    "Retry after correcting the file.",
+  ],
 };
 
 function sanitizeText(value: string): string {
@@ -89,7 +127,8 @@ function sanitizeUnknown(value: unknown, depth = 0): unknown {
   if (value === null || value === undefined) return value;
   if (typeof value === "string") return sanitizeText(value);
   if (typeof value === "number" || typeof value === "boolean") return value;
-  if (Array.isArray(value)) return value.map((item) => sanitizeUnknown(item, depth + 1));
+  if (Array.isArray(value))
+    return value.map((item) => sanitizeUnknown(item, depth + 1));
   if (typeof value !== "object") return String(value);
 
   const out: Record<string, unknown> = {};
@@ -103,7 +142,9 @@ function sanitizeUnknown(value: unknown, depth = 0): unknown {
   return out;
 }
 
-export function sanitizeErrorDetails(details?: Record<string, unknown>): Record<string, unknown> | undefined {
+export function sanitizeErrorDetails(
+  details?: Record<string, unknown>,
+): Record<string, unknown> | undefined {
   if (!details) return undefined;
   return sanitizeUnknown(details) as Record<string, unknown>;
 }
@@ -135,14 +176,18 @@ export function toErrorPayload(error: unknown): KubeConvertErrorPayload {
   };
 }
 
-export function toUserFacingError(error: unknown, options?: { operation?: string }): UserFacingError {
+export function toUserFacingError(
+  error: unknown,
+  options?: { operation?: string },
+): UserFacingError {
   const payload = toErrorPayload(error);
   return {
     code: payload.code,
     operation: options?.operation,
     title: CODE_TITLES[payload.code] ?? CODE_TITLES.PIPELINE_FAILED,
     message: payload.message,
-    hint: payload.hint ?? CODE_HINTS[payload.code] ?? CODE_HINTS.PIPELINE_FAILED,
+    hint:
+      payload.hint ?? CODE_HINTS[payload.code] ?? CODE_HINTS.PIPELINE_FAILED,
     nextSteps: CODE_STEPS[payload.code] ?? CODE_STEPS.PIPELINE_FAILED,
     details: payload.details,
   };

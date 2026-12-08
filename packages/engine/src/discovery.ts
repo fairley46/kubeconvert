@@ -33,22 +33,37 @@ type DiscoveryCommand = {
   command: string;
 };
 
-type SshCommandRunner = (connection: VmConnection, command: DiscoveryCommand) => Promise<ExecutedCommand>;
-type LocalCommandRunner = (command: DiscoveryCommand) => Promise<ExecutedCommand>;
+type SshCommandRunner = (
+  connection: VmConnection,
+  command: DiscoveryCommand,
+) => Promise<ExecutedCommand>;
+type LocalCommandRunner = (
+  command: DiscoveryCommand,
+) => Promise<ExecutedCommand>;
 
 const SSH_DISCOVERY_COMMANDS: readonly DiscoveryCommand[] = [
   { key: "hostname", command: "hostname -f" },
   { key: "os-release", command: "cat /etc/os-release" },
   { key: "ip-brief", command: "ip -brief addr" },
-  { key: "processes", command: "ps -eo pid,user,%cpu,rss,args --sort=-%cpu --no-headers" },
+  {
+    key: "processes",
+    command: "ps -eo pid,user,%cpu,rss,args --sort=-%cpu --no-headers",
+  },
   { key: "listening-ports", command: "ss -lntupH" },
   { key: "cron", command: "crontab -l 2>/dev/null || true" },
-  { key: "systemd-timers", command: "systemctl list-timers --all --no-pager --no-legend 2>/dev/null || true" },
-  { key: "connections", command: "lsof -nP -iTCP -sTCP:ESTABLISHED 2>/dev/null || true" },
+  {
+    key: "systemd-timers",
+    command:
+      "systemctl list-timers --all --no-pager --no-legend 2>/dev/null || true",
+  },
+  {
+    key: "connections",
+    command: "lsof -nP -iTCP -sTCP:ESTABLISHED 2>/dev/null || true",
+  },
   {
     key: "stateful-file-handles",
     command:
-      "lsof -nP +D /var/lib +D /data +D /srv 2>/dev/null | awk 'NR>1 {print $1\"\\t\"$2\"\\t\"$9}' || true",
+      'lsof -nP +D /var/lib +D /data +D /srv 2>/dev/null | awk \'NR>1 {print $1"\\t"$2"\\t"$9}\' || true',
   },
 ] as const;
 
@@ -64,7 +79,7 @@ type ExecutedCommand = {
 type ExecRunner = (
   file: string,
   args: string[],
-  options: { timeout: number; maxBuffer: number }
+  options: { timeout: number; maxBuffer: number },
 ) => Promise<{ stdout: string; stderr: string }>;
 
 function clampSnippet(text: string): string {
@@ -96,7 +111,10 @@ function deriveProcessName(command: string): string {
 }
 
 function parseHostname(output: string): string {
-  const host = output.split(/\r?\n/).map((line) => line.trim()).find(Boolean);
+  const host = output
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .find(Boolean);
   return host ?? "unknown-host";
 }
 
@@ -187,7 +205,10 @@ function parseProcessSkeletonsFromLsof(output: string): RuntimeProcess[] {
   return out;
 }
 
-function parseListeningPorts(output: string, processes: RuntimeProcess[]): void {
+function parseListeningPorts(
+  output: string,
+  processes: RuntimeProcess[],
+): void {
   const byPid = new Map(processes.map((process) => [process.pid, process]));
   const byName = new Map<string, RuntimeProcess[]>();
 
@@ -219,7 +240,8 @@ function parseListeningPorts(output: string, processes: RuntimeProcess[]): void 
         const pid = Number.parseInt(match[2], 10);
         const process = byPid.get(pid);
         if (!process) continue;
-        if (!process.listeningPorts.includes(port)) process.listeningPorts.push(port);
+        if (!process.listeningPorts.includes(port))
+          process.listeningPorts.push(port);
       }
       continue;
     }
@@ -227,7 +249,8 @@ function parseListeningPorts(output: string, processes: RuntimeProcess[]): void 
     for (const nameMatch of usersPart.matchAll(/"([^"]+)"/g)) {
       const candidates = byName.get(nameMatch[1]) ?? [];
       for (const process of candidates) {
-        if (!process.listeningPorts.includes(port)) process.listeningPorts.push(port);
+        if (!process.listeningPorts.includes(port))
+          process.listeningPorts.push(port);
       }
     }
   }
@@ -292,7 +315,10 @@ function parseCronEntries(output: string): ScheduledJob[] {
   return jobs;
 }
 
-function parseStatefulHandles(output: string, processes: RuntimeProcess[]): void {
+function parseStatefulHandles(
+  output: string,
+  processes: RuntimeProcess[],
+): void {
   const byPid = new Map(processes.map((process) => [process.pid, process]));
 
   for (const line of output.split(/\r?\n/)) {
@@ -303,7 +329,8 @@ function parseStatefulHandles(output: string, processes: RuntimeProcess[]): void
     if (!pidRaw || !path) continue;
 
     const pid = Number.parseInt(pidRaw, 10);
-    const process = byPid.get(pid) ?? processes.find((item) => item.name === commandName);
+    const process =
+      byPid.get(pid) ?? processes.find((item) => item.name === commandName);
     if (!process) continue;
     if (!process.fileWrites.includes(path)) process.fileWrites.push(path);
   }
@@ -316,22 +343,38 @@ function detectStacks(processes: RuntimeProcess[]): StackType[] {
     const command = process.command.toLowerCase();
     const name = process.name.toLowerCase();
 
-    if (command.includes("java") || command.includes("spring") || command.includes(".jar")) {
+    if (
+      command.includes("java") ||
+      command.includes("spring") ||
+      command.includes(".jar")
+    ) {
       stacks.add("java-spring");
       continue;
     }
 
-    if (command.includes("dotnet") || command.includes(".dll") || name.includes("dotnet")) {
+    if (
+      command.includes("dotnet") ||
+      command.includes(".dll") ||
+      name.includes("dotnet")
+    ) {
       stacks.add("dotnet");
       continue;
     }
 
-    if (command.includes("node") || command.includes("npm") || command.includes("yarn")) {
+    if (
+      command.includes("node") ||
+      command.includes("npm") ||
+      command.includes("yarn")
+    ) {
       stacks.add("nodejs");
       continue;
     }
 
-    if (command.includes("python") || command.includes("gunicorn") || command.includes("uvicorn")) {
+    if (
+      command.includes("python") ||
+      command.includes("gunicorn") ||
+      command.includes("uvicorn")
+    ) {
       stacks.add("python");
       continue;
     }
@@ -341,7 +384,10 @@ function detectStacks(processes: RuntimeProcess[]): StackType[] {
   return [...stacks];
 }
 
-function mergeFallbackSnapshot(primary: RuntimeSnapshot, fallback?: RuntimeSnapshot): RuntimeSnapshot {
+function mergeFallbackSnapshot(
+  primary: RuntimeSnapshot,
+  fallback?: RuntimeSnapshot,
+): RuntimeSnapshot {
   if (!fallback) return primary;
 
   const merged = cloneRuntime(primary);
@@ -380,7 +426,9 @@ function mergeFallbackSnapshot(primary: RuntimeSnapshot, fallback?: RuntimeSnaps
 
   for (const process of merged.processes) {
     if (process.fileWrites.length > 0) continue;
-    const fallbackProcess = fallback.processes.find((item) => item.name === process.name);
+    const fallbackProcess = fallback.processes.find(
+      (item) => item.name === process.name,
+    );
     if (!fallbackProcess) continue;
     process.fileWrites = [...fallbackProcess.fileWrites];
   }
@@ -391,7 +439,7 @@ function mergeFallbackSnapshot(primary: RuntimeSnapshot, fallback?: RuntimeSnaps
 async function runSshCommand(
   connection: VmConnection,
   command: DiscoveryCommand,
-  runExec: ExecRunner = execFileAsync as ExecRunner
+  runExec: ExecRunner = execFileAsync as ExecRunner,
 ): Promise<ExecutedCommand> {
   const started = Date.now();
   const args = [
@@ -446,7 +494,10 @@ async function runSshCommand(
   }
 }
 
-async function runLocalCommand(command: DiscoveryCommand, runExec: ExecRunner = execFileAsync as ExecRunner): Promise<ExecutedCommand> {
+async function runLocalCommand(
+  command: DiscoveryCommand,
+  runExec: ExecRunner = execFileAsync as ExecRunner,
+): Promise<ExecutedCommand> {
   const started = Date.now();
 
   try {
@@ -501,10 +552,15 @@ function buildRuntimeSnapshot(results: ExecutedCommand[]): RuntimeSnapshot {
 
   let processes = parseProcesses(byKey.get("processes")?.stdout ?? "");
   if (processes.length === 0) {
-    processes = parseProcessSkeletonsFromLsof(byKey.get("connections")?.stdout ?? "");
+    processes = parseProcessSkeletonsFromLsof(
+      byKey.get("connections")?.stdout ?? "",
+    );
   }
   parseListeningPorts(byKey.get("listening-ports")?.stdout ?? "", processes);
-  parseStatefulHandles(byKey.get("stateful-file-handles")?.stdout ?? "", processes);
+  parseStatefulHandles(
+    byKey.get("stateful-file-handles")?.stdout ?? "",
+    processes,
+  );
 
   const connections = parseConnections(byKey.get("connections")?.stdout ?? "");
   const cronJobs = parseCronEntries(byKey.get("cron")?.stdout ?? "");
@@ -572,17 +628,24 @@ export class SshDiscoveryAdapter implements DiscoveryAdapter {
     }
 
     const commandRuns = await Promise.all(
-      SSH_DISCOVERY_COMMANDS.map((command) => this.executeCommand(request.connection!, command))
+      SSH_DISCOVERY_COMMANDS.map((command) =>
+        this.executeCommand(request.connection!, command),
+      ),
     );
 
     const warnings: string[] = [];
     const failed = commandRuns.filter((run) => run.exitCode !== 0);
     if (failed.length > 0) {
-      warnings.push(`${failed.length} SSH discovery command(s) returned non-zero exit codes.`);
+      warnings.push(
+        `${failed.length} SSH discovery command(s) returned non-zero exit codes.`,
+      );
     }
 
     const parsedRuntime = buildRuntimeSnapshot(commandRuns);
-    const mergedRuntime = mergeFallbackSnapshot(parsedRuntime, request.runtimeSnapshot);
+    const mergedRuntime = mergeFallbackSnapshot(
+      parsedRuntime,
+      request.runtimeSnapshot,
+    );
 
     if (mergedRuntime.processes.length === 0) {
       throw new KubeConvertError({
@@ -615,16 +678,23 @@ export class LocalDiscoveryAdapter implements DiscoveryAdapter {
   }
 
   async collect(request: DiscoveryRequest): Promise<DiscoveryResult> {
-    const commandRuns = await Promise.all(SSH_DISCOVERY_COMMANDS.map((command) => this.executeCommand(command)));
+    const commandRuns = await Promise.all(
+      SSH_DISCOVERY_COMMANDS.map((command) => this.executeCommand(command)),
+    );
 
     const warnings: string[] = [];
     const failed = commandRuns.filter((run) => run.exitCode !== 0);
     if (failed.length > 0) {
-      warnings.push(`${failed.length} local discovery command(s) returned non-zero exit codes.`);
+      warnings.push(
+        `${failed.length} local discovery command(s) returned non-zero exit codes.`,
+      );
     }
 
     const parsedRuntime = buildRuntimeSnapshot(commandRuns);
-    const mergedRuntime = mergeFallbackSnapshot(parsedRuntime, request.runtimeSnapshot);
+    const mergedRuntime = mergeFallbackSnapshot(
+      parsedRuntime,
+      request.runtimeSnapshot,
+    );
 
     if (mergedRuntime.processes.length === 0) {
       throw new KubeConvertError({

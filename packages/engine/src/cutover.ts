@@ -36,7 +36,10 @@ function trafficShiftStages(): CutoverStage[] {
       ownerRole: "platform-owner",
       estimatedMinutes: 15,
       trafficPercent: 5,
-      successCriteria: ["No elevated error rate", "Latency within baseline thresholds"],
+      successCriteria: [
+        "No elevated error rate",
+        "Latency within baseline thresholds",
+      ],
       rollbackTrigger: "Error budget breach or dependency failures",
     },
     {
@@ -45,7 +48,10 @@ function trafficShiftStages(): CutoverStage[] {
       ownerRole: "platform-owner",
       estimatedMinutes: 20,
       trafficPercent: 25,
-      successCriteria: ["SLOs hold for 15+ minutes", "No data integrity alerts"],
+      successCriteria: [
+        "SLOs hold for 15+ minutes",
+        "No data integrity alerts",
+      ],
       rollbackTrigger: "SLO breach, DB error spikes, or operator abort",
     },
     {
@@ -54,8 +60,12 @@ function trafficShiftStages(): CutoverStage[] {
       ownerRole: "platform-owner",
       estimatedMinutes: 25,
       trafficPercent: 50,
-      successCriteria: ["Error and latency stable", "Queue backlog within normal range"],
-      rollbackTrigger: "Sustained queue backlog growth or health probe failures",
+      successCriteria: [
+        "Error and latency stable",
+        "Queue backlog within normal range",
+      ],
+      rollbackTrigger:
+        "Sustained queue backlog growth or health probe failures",
     },
     {
       id: "shift-100",
@@ -63,8 +73,12 @@ function trafficShiftStages(): CutoverStage[] {
       ownerRole: "platform-owner",
       estimatedMinutes: 30,
       trafficPercent: 100,
-      successCriteria: ["Full traffic stable", "Final human go/no-go confirmation"],
-      rollbackTrigger: "Critical alert, severe performance regression, or policy breach",
+      successCriteria: [
+        "Full traffic stable",
+        "Final human go/no-go confirmation",
+      ],
+      rollbackTrigger:
+        "Critical alert, severe performance regression, or policy breach",
     },
   ];
 }
@@ -75,8 +89,12 @@ export function buildBlueGreenCutoverPlan(input: {
   readinessScore?: number;
 }): BlueGreenCutoverPlan {
   const { decomposition, intake, readinessScore } = input;
-  const statefulCount = decomposition.recommendations.filter((item) => item.kind === "StatefulSet").length;
-  const cronCount = decomposition.recommendations.filter((item) => item.kind === "CronJob").length;
+  const statefulCount = decomposition.recommendations.filter(
+    (item) => item.kind === "StatefulSet",
+  ).length;
+  const cronCount = decomposition.recommendations.filter(
+    (item) => item.kind === "CronJob",
+  ).length;
 
   const stages: CutoverStage[] = [
     {
@@ -84,7 +102,11 @@ export function buildBlueGreenCutoverPlan(input: {
       title: "Prepare green environment",
       ownerRole: "platform-owner",
       estimatedMinutes: 30,
-      successCriteria: ["Namespace and secrets created", "Baseline policies applied", "Connectivity validated"],
+      successCriteria: [
+        "Namespace and secrets created",
+        "Baseline policies applied",
+        "Connectivity validated",
+      ],
       rollbackTrigger: "Policy mismatch or missing prerequisites",
     },
     {
@@ -105,7 +127,10 @@ export function buildBlueGreenCutoverPlan(input: {
       title: "Stabilization and rollback hold window",
       ownerRole: "operations",
       estimatedMinutes: 60,
-      successCriteria: ["No critical alerts for full hold window", "Approvers confirm cutover completion"],
+      successCriteria: [
+        "No critical alerts for full hold window",
+        "Approvers confirm cutover completion",
+      ],
       rollbackTrigger: "SLO regression or unresolved high-priority incident",
     },
   ];
@@ -114,19 +139,22 @@ export function buildBlueGreenCutoverPlan(input: {
     {
       name: "Health Check Failure",
       trigger: "Readiness probes fail for two consecutive windows",
-      expectedAction: "Route traffic back to blue immediately and freeze green updates.",
+      expectedAction:
+        "Route traffic back to blue immediately and freeze green updates.",
       confidence: 0.93,
     },
     {
       name: "SLO Breach",
       trigger: "Latency/error SLO breach at 25%+ traffic stage",
-      expectedAction: "Rollback to previous stable stage and open incident workflow.",
+      expectedAction:
+        "Rollback to previous stable stage and open incident workflow.",
       confidence: 0.9,
     },
     {
       name: "Data Path Regression",
       trigger: "Stateful write/read validation fails",
-      expectedAction: "Abort cutover, restore blue path, and preserve diagnostics.",
+      expectedAction:
+        "Abort cutover, restore blue path, and preserve diagnostics.",
       confidence: statefulCount > 0 ? 0.88 : 0.95,
     },
   ];
@@ -149,18 +177,22 @@ export function buildBlueGreenCutoverPlan(input: {
   };
 }
 
-export function renderBlueGreenCutoverPlanMarkdown(plan: BlueGreenCutoverPlan): string {
+export function renderBlueGreenCutoverPlanMarkdown(
+  plan: BlueGreenCutoverPlan,
+): string {
   const lines: string[] = [];
   lines.push("# Blue/Green Cutover Plan");
   lines.push("");
   lines.push(`- Mode: ${plan.mode}`);
-  lines.push(`- Readiness gate: ${plan.readinessGate.currentScore ?? "unknown"}/${plan.readinessGate.minScore}`);
+  lines.push(
+    `- Readiness gate: ${plan.readinessGate.currentScore ?? "unknown"}/${plan.readinessGate.minScore}`,
+  );
   lines.push("");
   lines.push("## Stages");
   for (const stage of plan.stages) {
     lines.push(`- ${stage.id}: ${stage.title}`);
     lines.push(
-      `  owner=${stage.ownerRole} eta=${stage.estimatedMinutes}m${stage.trafficPercent !== undefined ? ` traffic=${stage.trafficPercent}%` : ""}`
+      `  owner=${stage.ownerRole} eta=${stage.estimatedMinutes}m${stage.trafficPercent !== undefined ? ` traffic=${stage.trafficPercent}%` : ""}`,
     );
     lines.push(`  rollbackTrigger=${stage.rollbackTrigger}`);
   }

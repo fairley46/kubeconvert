@@ -30,12 +30,22 @@ function collectComparableSummary(summary: JsonRecord | undefined): JsonRecord {
   };
 }
 
-export function diffPlanRevisions(fromBundleDir: string, toBundleDir: string): RevisionDiff {
-  const fromSummary = collectComparableSummary(loadJson(join(fromBundleDir, "reports/migration-summary.json")));
-  const toSummary = collectComparableSummary(loadJson(join(toBundleDir, "reports/migration-summary.json")));
+export function diffPlanRevisions(
+  fromBundleDir: string,
+  toBundleDir: string,
+): RevisionDiff {
+  const fromSummary = collectComparableSummary(
+    loadJson(join(fromBundleDir, "reports/migration-summary.json")),
+  );
+  const toSummary = collectComparableSummary(
+    loadJson(join(toBundleDir, "reports/migration-summary.json")),
+  );
 
   const changes: RevisionDiff["changes"] = [];
-  const keys = new Set([...Object.keys(fromSummary), ...Object.keys(toSummary)]);
+  const keys = new Set([
+    ...Object.keys(fromSummary),
+    ...Object.keys(toSummary),
+  ]);
   for (const key of keys) {
     const fromValue = fromSummary[key];
     const toValue = toSummary[key];

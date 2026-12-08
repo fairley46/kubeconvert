@@ -14,7 +14,10 @@ const intakeFile = join(root, "fixtures/kubeconvert/sample-intake.json");
 const workspaceFile = join(root, "fixtures/kubeconvert/sample-workspace.json");
 
 test("CLI end-to-end: billing fixture produces governed migration package", () => {
-  assert.ok(existsSync(bin), "build apps/bin before running e2e (npm run build)");
+  assert.ok(
+    existsSync(bin),
+    "build apps/bin before running e2e (npm run build)",
+  );
 
   const outDir = mkdtempSync(join(tmpdir(), "kubeconvert-e2e-billing-"));
 
@@ -45,35 +48,50 @@ test("CLI end-to-end: billing fixture produces governed migration package", () =
       cwd: root,
       encoding: "utf8",
       env: process.env,
-    }
+    },
   );
 
-  assert.equal(cli.status, 0, `CLI failed:\nstdout:\n${cli.stdout}\nstderr:\n${cli.stderr}`);
+  assert.equal(
+    cli.status,
+    0,
+    `CLI failed:\nstdout:\n${cli.stdout}\nstderr:\n${cli.stderr}`,
+  );
   assert.match(cli.stdout, /Migration package generated at/);
   assert.match(cli.stdout, /workloads=3/);
   assert.match(cli.stdout, /signoff=PENDING/);
   assert.match(cli.stdout, /repositoryExport provider=github dryRun=true/);
 
-  const executiveSummary = readFileSync(join(outDir, "reports/executive-summary.md"), "utf8");
+  const executiveSummary = readFileSync(
+    join(outDir, "reports/executive-summary.md"),
+    "utf8",
+  );
   assert.match(executiveSummary, /Billing Platform/);
   assert.match(executiveSummary, /Finance Operations/);
   assert.match(executiveSummary, /3 application component/);
 
-  const readiness = JSON.parse(readFileSync(join(outDir, "reports/readiness.json"), "utf8"));
+  const readiness = JSON.parse(
+    readFileSync(join(outDir, "reports/readiness.json"), "utf8"),
+  );
   assert.ok(typeof readiness.score === "number");
 
-  const cutover = JSON.parse(readFileSync(join(outDir, "reports/cutover-plan.json"), "utf8"));
+  const cutover = JSON.parse(
+    readFileSync(join(outDir, "reports/cutover-plan.json"), "utf8"),
+  );
   assert.equal(cutover.mode, "blue-green");
 
-  const exportPlan = JSON.parse(readFileSync(join(outDir, "reports/repository-export.json"), "utf8"));
+  const exportPlan = JSON.parse(
+    readFileSync(join(outDir, "reports/repository-export.json"), "utf8"),
+  );
   assert.equal(exportPlan.provider, "github");
   assert.equal(exportPlan.dryRun, true);
   assert.ok(
     exportPlan.actions.some(
       (action) =>
         action.kind === "create-repository" &&
-        String(action.description).includes("acme-enterprise/billing-modernization")
-    )
+        String(action.description).includes(
+          "acme-enterprise/billing-modernization",
+        ),
+    ),
   );
 
   assert.ok(existsSync(join(outDir, "docker/billing-api/Dockerfile")));
@@ -93,7 +111,9 @@ test("CLI end-to-end: billing fixture produces governed migration package", () =
   assert.equal(workflow.requiredApprovers, 2);
   assert.ok(existsSync(join(outDir, "reports/execution-job.json")));
 
-  const executionJob = JSON.parse(readFileSync(join(outDir, "reports/execution-job.json"), "utf8"));
+  const executionJob = JSON.parse(
+    readFileSync(join(outDir, "reports/execution-job.json"), "utf8"),
+  );
   assert.equal(executionJob.migrationId, "e2e-billing");
   assert.equal(executionJob.targetEnvironment, "demo-k8s");
 

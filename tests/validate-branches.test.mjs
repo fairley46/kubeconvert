@@ -3,7 +3,10 @@ import test from "node:test";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { validateBundle, validateBundleDirectory } from "../packages/engine/dist/validate.js";
+import {
+  validateBundle,
+  validateBundleDirectory,
+} from "../packages/engine/dist/validate.js";
 
 test("validateBundle reports a broad set of findings", () => {
   const bundle = {
@@ -12,7 +15,10 @@ test("validateBundle reports a broad set of findings", () => {
       { path: "helm/templates/workloads.yaml", content: "apiVersion: apps/v1" },
       { path: "docker/good/Dockerfile", content: "FROM alpine\nUSER app\n" },
       { path: "docker/root/Dockerfile", content: "FROM alpine\n" },
-      { path: "docker/cron-missing-schedule/Dockerfile", content: "FROM alpine\nUSER app\n" },
+      {
+        path: "docker/cron-missing-schedule/Dockerfile",
+        content: "FROM alpine\nUSER app\n",
+      },
     ],
   };
 
@@ -93,15 +99,51 @@ test("validateBundle reports a broad set of findings", () => {
   const result = validateBundle(bundle, decomposition);
   assert.equal(result.requiresHumanSignoff, true);
   assert.equal(result.readyForHumanReview, false);
-  assert.ok(result.findings.some((item) => item.message.includes("does not define components list")));
-  assert.ok(result.findings.some((item) => item.message.includes("missing readiness probes")));
-  assert.ok(result.findings.some((item) => item.message.includes("missing explicit security contexts")));
-  assert.ok(result.findings.some((item) => item.message.includes("does not run as non-root user")));
-  assert.ok(result.findings.some((item) => item.message.includes("stateful but has no declared port")));
-  assert.ok(result.findings.some((item) => item.message.includes("CronJob but schedule is missing")));
-  assert.ok(result.findings.some((item) => item.message.includes("low decomposition confidence")));
-  assert.ok(result.findings.some((item) => item.message.includes("Missing docker/missing-docker/Dockerfile")));
-  assert.ok(result.findings.some((item) => item.message.includes("Blocker: manual blocker")));
+  assert.ok(
+    result.findings.some((item) =>
+      item.message.includes("does not define components list"),
+    ),
+  );
+  assert.ok(
+    result.findings.some((item) =>
+      item.message.includes("missing readiness probes"),
+    ),
+  );
+  assert.ok(
+    result.findings.some((item) =>
+      item.message.includes("missing explicit security contexts"),
+    ),
+  );
+  assert.ok(
+    result.findings.some((item) =>
+      item.message.includes("does not run as non-root user"),
+    ),
+  );
+  assert.ok(
+    result.findings.some((item) =>
+      item.message.includes("stateful but has no declared port"),
+    ),
+  );
+  assert.ok(
+    result.findings.some((item) =>
+      item.message.includes("CronJob but schedule is missing"),
+    ),
+  );
+  assert.ok(
+    result.findings.some((item) =>
+      item.message.includes("low decomposition confidence"),
+    ),
+  );
+  assert.ok(
+    result.findings.some((item) =>
+      item.message.includes("Missing docker/missing-docker/Dockerfile"),
+    ),
+  );
+  assert.ok(
+    result.findings.some((item) =>
+      item.message.includes("Blocker: manual blocker"),
+    ),
+  );
 });
 
 test("validateBundle reports missing helm artifacts and empty recommendations", () => {
@@ -110,20 +152,38 @@ test("validateBundle reports missing helm artifacts and empty recommendations", 
     {
       recommendations: [],
       blockers: [],
-    }
+    },
   );
 
   assert.equal(result.readyForHumanReview, false);
-  assert.ok(result.findings.some((item) => item.message.includes("No workload recommendations")));
-  assert.ok(result.findings.some((item) => item.message.includes("Missing helm/values.yaml")));
-  assert.ok(result.findings.some((item) => item.message.includes("Missing helm/templates/workloads.yaml")));
+  assert.ok(
+    result.findings.some((item) =>
+      item.message.includes("No workload recommendations"),
+    ),
+  );
+  assert.ok(
+    result.findings.some((item) =>
+      item.message.includes("Missing helm/values.yaml"),
+    ),
+  );
+  assert.ok(
+    result.findings.some((item) =>
+      item.message.includes("Missing helm/templates/workloads.yaml"),
+    ),
+  );
 });
 
 test("validateBundleDirectory handles missing roots and non-root dockerfiles", () => {
   const missingRoot = mkdtempSync(join(tmpdir(), "kubeconvert-missing-"));
-  const missingResult = validateBundleDirectory(join(missingRoot, "does-not-exist"));
+  const missingResult = validateBundleDirectory(
+    join(missingRoot, "does-not-exist"),
+  );
   assert.equal(missingResult.readyForHumanReview, false);
-  assert.ok(missingResult.findings.some((item) => item.message.includes("No Dockerfiles found")));
+  assert.ok(
+    missingResult.findings.some((item) =>
+      item.message.includes("No Dockerfiles found"),
+    ),
+  );
   rmSync(missingRoot, { recursive: true, force: true });
 
   const root = mkdtempSync(join(tmpdir(), "kubeconvert-dir-"));
@@ -133,7 +193,11 @@ test("validateBundleDirectory handles missing roots and non-root dockerfiles", (
 
   writeFileSync(join(root, "helm/Chart.yaml"), "apiVersion: v2\n", "utf8");
   writeFileSync(join(root, "helm/values.yaml"), "components: []\n", "utf8");
-  writeFileSync(join(root, "helm/templates/workloads.yaml"), "kind: Deployment\n", "utf8");
+  writeFileSync(
+    join(root, "helm/templates/workloads.yaml"),
+    "kind: Deployment\n",
+    "utf8",
+  );
   writeFileSync(join(root, "reports/decomposition.md"), "# x\n", "utf8");
   writeFileSync(join(root, "reports/migration-summary.json"), "{}\n", "utf8");
   writeFileSync(join(root, "reports/signoff-checkpoint.json"), "{}\n", "utf8");
@@ -141,7 +205,11 @@ test("validateBundleDirectory handles missing roots and non-root dockerfiles", (
 
   const result = validateBundleDirectory(root);
   assert.equal(result.readyForHumanReview, true);
-  assert.ok(result.findings.some((item) => item.message.includes("does not use non-root user")));
+  assert.ok(
+    result.findings.some((item) =>
+      item.message.includes("does not use non-root user"),
+    ),
+  );
 
   rmSync(root, { recursive: true, force: true });
 });

@@ -4,8 +4,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { detectVendorDependencies } from "../packages/engine/dist/vendor.js";
-import { detectSecrets, decomposeRuntime } from "../packages/engine/dist/decompose.js";
-import { generateArtifacts, secretsManagementGuide } from "../packages/engine/dist/generate.js";
+import {
+  detectSecrets,
+  decomposeRuntime,
+} from "../packages/engine/dist/decompose.js";
+import {
+  generateArtifacts,
+  secretsManagementGuide,
+} from "../packages/engine/dist/generate.js";
 import { runMigrationPipeline } from "../packages/engine/dist/orchestrator.js";
 
 function buildDiscovery(processes = [], connections = []) {
@@ -53,35 +59,60 @@ test("detectVendorDependencies returns empty result for non-vendor workloads", (
 
 test("detectVendorDependencies detects Azure Service Bus from command", () => {
   const discovery = buildDiscovery([
-    proc("bus-worker", "dotnet ServiceBusWorker.dll --endpoint servicebus.windows.net"),
+    proc(
+      "bus-worker",
+      "dotnet ServiceBusWorker.dll --endpoint servicebus.windows.net",
+    ),
   ]);
   const result = detectVendorDependencies(discovery);
   assert.ok(result.detected.length > 0);
-  assert.ok(result.detected.some((d) => d.vendor === "Azure" && d.service === "Service Bus"));
+  assert.ok(
+    result.detected.some(
+      (d) => d.vendor === "Azure" && d.service === "Service Bus",
+    ),
+  );
   assert.equal(result.advisoryOnly, true);
   assert.ok(result.notes.length > 0);
   assert.ok(result.notes[0].includes("Azure"));
 });
 
 test("detectVendorDependencies detects AWS S3 from process command", () => {
-  const discovery = buildDiscovery([
-    proc("uploader", "node upload.js", { AWS_REGION: "us-east-1" }),
-  ], [
-    { processName: "uploader", toHost: "s3.amazonaws.com", toPort: 443, protocol: "tcp" },
-  ]);
+  const discovery = buildDiscovery(
+    [proc("uploader", "node upload.js", { AWS_REGION: "us-east-1" })],
+    [
+      {
+        processName: "uploader",
+        toHost: "s3.amazonaws.com",
+        toPort: 443,
+        protocol: "tcp",
+      },
+    ],
+  );
   const result = detectVendorDependencies(discovery);
-  assert.ok(result.detected.some((d) => d.vendor === "AWS" && d.service === "S3"));
+  assert.ok(
+    result.detected.some((d) => d.vendor === "AWS" && d.service === "S3"),
+  );
   assert.ok(result.advisoryOnly);
 });
 
 test("detectVendorDependencies detects GCP Firestore from connection host", () => {
-  const discovery = buildDiscovery([
-    proc("app", "node app.js"),
-  ], [
-    { processName: "app", toHost: "firestore.googleapis.com", toPort: 443, protocol: "tcp" },
-  ]);
+  const discovery = buildDiscovery(
+    [proc("app", "node app.js")],
+    [
+      {
+        processName: "app",
+        toHost: "firestore.googleapis.com",
+        toPort: 443,
+        protocol: "tcp",
+      },
+    ],
+  );
   const result = detectVendorDependencies(discovery);
-  assert.ok(result.detected.some((d) => d.vendor === "GCP" && d.service === "Firestore"));
+  assert.ok(
+    result.detected.some(
+      (d) => d.vendor === "GCP" && d.service === "Firestore",
+    ),
+  );
 });
 
 test("detectVendorDependencies detects Salesforce from connection host", () => {
@@ -101,18 +132,35 @@ test("detectVendorDependencies detects Oracle DB from command pattern", () => {
 });
 
 test("detectVendorDependencies detects SAP HANA from connection host", () => {
-  const discovery = buildDiscovery([
-    proc("hana-app", "node app.js"),
-  ], [
-    { processName: "hana-app", toHost: "mydb.hana.ondemand.com", toPort: 443, protocol: "tcp" },
-  ]);
+  const discovery = buildDiscovery(
+    [proc("hana-app", "node app.js")],
+    [
+      {
+        processName: "hana-app",
+        toHost: "mydb.hana.ondemand.com",
+        toPort: 443,
+        protocol: "tcp",
+      },
+    ],
+  );
   const result = detectVendorDependencies(discovery);
-  assert.ok(result.detected.some((d) => d.vendor === "SAP" && d.service === "HANA XS"));
+  assert.ok(
+    result.detected.some((d) => d.vendor === "SAP" && d.service === "HANA XS"),
+  );
 });
 
 test("detectVendorDependencies handles processes with no envHints", () => {
   const discovery = buildDiscovery([
-    { pid: 1, name: "minimal", command: "bin/minimal", user: "app", cpuPercent: 1, memoryMb: 64, listeningPorts: [], fileWrites: [] },
+    {
+      pid: 1,
+      name: "minimal",
+      command: "bin/minimal",
+      user: "app",
+      cpuPercent: 1,
+      memoryMb: 64,
+      listeningPorts: [],
+      fileWrites: [],
+    },
   ]);
   const result = detectVendorDependencies(discovery);
   assert.equal(result.detected.length, 0);
@@ -131,12 +179,21 @@ test("detectSecrets finds env var names matching sensitive patterns", () => {
       memoryMb: 256,
       listeningPorts: [8080],
       fileWrites: [],
-      envHints: { DB_PASSWORD: "***", JWT_SECRET: "***", SMTP_API_KEY: "***", APP_NAME: "billing" },
+      envHints: {
+        DB_PASSWORD: "***",
+        JWT_SECRET: "***",
+        SMTP_API_KEY: "***",
+        APP_NAME: "billing",
+      },
     },
   ];
   const secrets = detectSecrets(processes);
   assert.ok(secrets.length >= 3);
-  assert.ok(secrets.some((s) => s.envVarName === "DB_PASSWORD" && s.source === "env-pattern"));
+  assert.ok(
+    secrets.some(
+      (s) => s.envVarName === "DB_PASSWORD" && s.source === "env-pattern",
+    ),
+  );
   assert.ok(secrets.some((s) => s.envVarName === "JWT_SECRET"));
   assert.ok(secrets.some((s) => s.envVarName === "SMTP_API_KEY"));
   assert.ok(!secrets.some((s) => s.envVarName === "APP_NAME"));
@@ -157,13 +214,37 @@ test("detectSecrets finds credential file paths", () => {
     },
   ];
   const secrets = detectSecrets(processes);
-  assert.ok(secrets.some((s) => s.source === "file-path" && s.envVarName === "CREDENTIAL_FILE"));
+  assert.ok(
+    secrets.some(
+      (s) => s.source === "file-path" && s.envVarName === "CREDENTIAL_FILE",
+    ),
+  );
 });
 
 test("detectSecrets deduplicates across multiple processes", () => {
   const processes = [
-    { pid: 1, name: "api", command: "java api.jar", user: "app", cpuPercent: 5, memoryMb: 128, listeningPorts: [], fileWrites: [], envHints: { DB_PASSWORD: "x" } },
-    { pid: 2, name: "worker", command: "java worker.jar", user: "app", cpuPercent: 2, memoryMb: 64, listeningPorts: [], fileWrites: [], envHints: { DB_PASSWORD: "x" } },
+    {
+      pid: 1,
+      name: "api",
+      command: "java api.jar",
+      user: "app",
+      cpuPercent: 5,
+      memoryMb: 128,
+      listeningPorts: [],
+      fileWrites: [],
+      envHints: { DB_PASSWORD: "x" },
+    },
+    {
+      pid: 2,
+      name: "worker",
+      command: "java worker.jar",
+      user: "app",
+      cpuPercent: 2,
+      memoryMb: 64,
+      listeningPorts: [],
+      fileWrites: [],
+      envHints: { DB_PASSWORD: "x" },
+    },
   ];
   const secrets = detectSecrets(processes);
   const passwords = secrets.filter((s) => s.envVarName === "DB_PASSWORD");
@@ -172,7 +253,17 @@ test("detectSecrets deduplicates across multiple processes", () => {
 
 test("detectSecrets returns empty array for clean processes", () => {
   const processes = [
-    { pid: 1, name: "clean-api", command: "java clean.jar", user: "app", cpuPercent: 5, memoryMb: 128, listeningPorts: [], fileWrites: [], envHints: { APP_PORT: "8080" } },
+    {
+      pid: 1,
+      name: "clean-api",
+      command: "java clean.jar",
+      user: "app",
+      cpuPercent: 5,
+      memoryMb: 128,
+      listeningPorts: [],
+      fileWrites: [],
+      envHints: { APP_PORT: "8080" },
+    },
   ];
   const secrets = detectSecrets(processes);
   assert.equal(secrets.length, 0);
@@ -193,8 +284,16 @@ test("detectSecrets finds secrets in command arguments (env-pattern from command
     },
   ];
   const secrets = detectSecrets(processes);
-  assert.ok(secrets.some((s) => s.envVarName === "DB_PASSWORD" && s.source === "env-pattern"));
-  assert.ok(secrets.some((s) => s.envVarName === "SMTP_API_KEY" && s.source === "env-pattern"));
+  assert.ok(
+    secrets.some(
+      (s) => s.envVarName === "DB_PASSWORD" && s.source === "env-pattern",
+    ),
+  );
+  assert.ok(
+    secrets.some(
+      (s) => s.envVarName === "SMTP_API_KEY" && s.source === "env-pattern",
+    ),
+  );
 });
 
 // ── secretsManagementGuide with detected secrets ──────────────────────────────
@@ -209,7 +308,12 @@ function makeRecommendation(name, secrets = []) {
     rationale: [],
     imageTag: `${name}:latest`,
     ports: [8080],
-    resourceRecommendation: { cpuRequestMillicores: 100, cpuLimitMillicores: 200, memoryRequestMb: 128, memoryLimitMb: 256 },
+    resourceRecommendation: {
+      cpuRequestMillicores: 100,
+      cpuLimitMillicores: 200,
+      memoryRequestMb: 128,
+      memoryLimitMb: 256,
+    },
     dependencies: [],
     secrets,
   };
@@ -226,9 +330,24 @@ test("secretsManagementGuide generates provider patterns section when no secrets
 
 test("secretsManagementGuide includes detected secrets table and before/after section", () => {
   const secrets = [
-    { name: "DB_PASSWORD", envVarName: "DB_PASSWORD", source: "env-pattern", confidence: 0.9 },
-    { name: "JWT_SECRET", envVarName: "JWT_SECRET", source: "env-pattern", confidence: 0.9 },
-    { name: "creds", envVarName: "CREDENTIAL_FILE", source: "file-path", confidence: 0.6 },
+    {
+      name: "DB_PASSWORD",
+      envVarName: "DB_PASSWORD",
+      source: "env-pattern",
+      confidence: 0.9,
+    },
+    {
+      name: "JWT_SECRET",
+      envVarName: "JWT_SECRET",
+      source: "env-pattern",
+      confidence: 0.9,
+    },
+    {
+      name: "creds",
+      envVarName: "CREDENTIAL_FILE",
+      source: "file-path",
+      confidence: 0.6,
+    },
   ];
   const recommendations = [makeRecommendation("billing-api", secrets)];
   const guide = secretsManagementGuide(recommendations);
@@ -262,7 +381,13 @@ function buildDiscoveryWithSecrets() {
       connections: [],
       scheduledJobs: [],
     },
-    evidence: { collector: "snapshot", commands: [], warnings: [], collectedAt: new Date().toISOString(), commandResults: [] },
+    evidence: {
+      collector: "snapshot",
+      commands: [],
+      warnings: [],
+      collectedAt: new Date().toISOString(),
+      commandResults: [],
+    },
   };
 }
 
@@ -288,7 +413,8 @@ test("runMigrationPipeline adds vendor-specific blockers when Azure SDK patterns
       {
         pid: 1,
         name: "servicebus-worker",
-        command: "dotnet ServiceBusWorker.dll --endpoint servicebus.windows.net",
+        command:
+          "dotnet ServiceBusWorker.dll --endpoint servicebus.windows.net",
         user: "app",
         cpuPercent: 10,
         memoryMb: 256,
@@ -307,8 +433,14 @@ test("runMigrationPipeline adds vendor-specific blockers when Azure SDK patterns
     strategy: "balanced",
   });
 
-  assert.ok(result.decomposition.blockers.some((b) => b.includes("Azure") && b.includes("Service Bus")));
-  assert.ok(result.decomposition.blockers.some((b) => b.includes("Advisory-only mode")));
+  assert.ok(
+    result.decomposition.blockers.some(
+      (b) => b.includes("Azure") && b.includes("Service Bus"),
+    ),
+  );
+  assert.ok(
+    result.decomposition.blockers.some((b) => b.includes("Advisory-only mode")),
+  );
   assert.ok(result.decomposition.vendorDetection?.detected.length > 0);
   rmSync(outDir, { recursive: true, force: true });
 });

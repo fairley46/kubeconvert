@@ -1,4 +1,8 @@
-import type { DecompositionResult, DiscoveryResult, StackType } from "./types.js";
+import type {
+  DecompositionResult,
+  DiscoveryResult,
+  StackType,
+} from "./types.js";
 
 export type SourceAnalysisReport = {
   repositoryPath?: string;
@@ -24,17 +28,26 @@ const STACK_BUILD_HINTS: Record<StackType, string[]> = {
   unknown: [],
 };
 
-function pickLikelyBuildFile(buildFiles: string[], stack: StackType): string | undefined {
+function pickLikelyBuildFile(
+  buildFiles: string[],
+  stack: StackType,
+): string | undefined {
   const hints = STACK_BUILD_HINTS[stack];
   if (hints.length === 0) return buildFiles[0];
   for (const hint of hints) {
-    const match = buildFiles.find((file) => file.toLowerCase().includes(hint.toLowerCase()));
+    const match = buildFiles.find((file) =>
+      file.toLowerCase().includes(hint.toLowerCase()),
+    );
     if (match) return match;
   }
   return buildFiles[0];
 }
 
-function calculateMappingConfidence(processName: string, command: string, likelyBuildFile?: string): number {
+function calculateMappingConfidence(
+  processName: string,
+  command: string,
+  likelyBuildFile?: string,
+): number {
   let score = 0.55;
   if (likelyBuildFile) score += 0.2;
   const loweredProcess = processName.toLowerCase();
@@ -44,8 +57,13 @@ function calculateMappingConfidence(processName: string, command: string, likely
   return Number(Math.max(0.55, Math.min(0.98, score)).toFixed(2));
 }
 
-export function buildSourceAnalysis(discovery: DiscoveryResult, decomposition: DecompositionResult): SourceAnalysisReport {
-  const componentByName = new Map(decomposition.recommendations.map((item) => [item.componentName, item]));
+export function buildSourceAnalysis(
+  discovery: DiscoveryResult,
+  decomposition: DecompositionResult,
+): SourceAnalysisReport {
+  const componentByName = new Map(
+    decomposition.recommendations.map((item) => [item.componentName, item]),
+  );
   const detectedStacks = discovery.runtime.source?.detectedStacks ?? [];
   const buildFiles = discovery.runtime.source?.buildFiles ?? [];
   const warnings: string[] = [];
@@ -57,14 +75,23 @@ export function buildSourceAnalysis(discovery: DiscoveryResult, decomposition: D
       const component = componentByName.get(process.name);
       const stack = component?.stack ?? "unknown";
       const likelyBuildFile = pickLikelyBuildFile(buildFiles, stack);
-      const mappingConfidence = calculateMappingConfidence(process.name, process.command, likelyBuildFile);
+      const mappingConfidence = calculateMappingConfidence(
+        process.name,
+        process.command,
+        likelyBuildFile,
+      );
       const notes: string[] = [];
 
-      if (!component) notes.push("No direct decomposition component name match found.");
-      if (!likelyBuildFile) notes.push("No build file hints provided by source analysis.");
-      if (stack === "unknown") notes.push("Stack detection is unknown; verify mapping manually.");
+      if (!component)
+        notes.push("No direct decomposition component name match found.");
+      if (!likelyBuildFile)
+        notes.push("No build file hints provided by source analysis.");
+      if (stack === "unknown")
+        notes.push("Stack detection is unknown; verify mapping manually.");
       if (mappingConfidence < 0.7) {
-        warnings.push(`Low source mapping confidence for process ${process.name}.`);
+        warnings.push(
+          `Low source mapping confidence for process ${process.name}.`,
+        );
       }
 
       return {

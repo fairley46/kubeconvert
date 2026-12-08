@@ -10,10 +10,29 @@ import type {
 } from "./types.js";
 import { collapseAlnumRuns } from "./slug.js";
 
-const PERSISTENT_PATH_HINTS = ["/var/lib", "/data", "/mnt", "/srv", "/opt/data"];
+const PERSISTENT_PATH_HINTS = [
+  "/var/lib",
+  "/data",
+  "/mnt",
+  "/srv",
+  "/opt/data",
+];
 
-const SECRET_ENV_PATTERNS = ["PASSWORD", "TOKEN", "API_KEY", "SECRET", "CERT", "PRIVATE_KEY", "AUTH"];
-const SECRET_FILE_PATTERNS = ["/etc/passwd", "/run/secrets/", "/opt/creds", "/.credentials"];
+const SECRET_ENV_PATTERNS = [
+  "PASSWORD",
+  "TOKEN",
+  "API_KEY",
+  "SECRET",
+  "CERT",
+  "PRIVATE_KEY",
+  "AUTH",
+];
+const SECRET_FILE_PATTERNS = [
+  "/etc/passwd",
+  "/run/secrets/",
+  "/opt/creds",
+  "/.credentials",
+];
 
 /**
  * Scan a set of processes for environment variable names and file paths that suggest
@@ -26,9 +45,17 @@ export function detectSecrets(processes: RuntimeProcess[]): SecretReference[] {
   for (const proc of processes) {
     for (const envKey of Object.keys(proc.envHints ?? {})) {
       const upper = envKey.toUpperCase();
-      if (SECRET_ENV_PATTERNS.some((p) => upper.includes(p)) && !seen.has(envKey)) {
+      if (
+        SECRET_ENV_PATTERNS.some((p) => upper.includes(p)) &&
+        !seen.has(envKey)
+      ) {
         seen.add(envKey);
-        secrets.push({ name: envKey, envVarName: envKey, source: "env-pattern", confidence: 0.9 });
+        secrets.push({
+          name: envKey,
+          envVarName: envKey,
+          source: "env-pattern",
+          confidence: 0.9,
+        });
       }
     }
 
@@ -36,18 +63,34 @@ export function detectSecrets(processes: RuntimeProcess[]): SecretReference[] {
     if (cmdMatches) {
       for (const match of cmdMatches) {
         const varName = match.replace(/=$/, "");
-        if (SECRET_ENV_PATTERNS.some((p) => varName.includes(p, 1)) && !seen.has(varName)) {
+        if (
+          SECRET_ENV_PATTERNS.some((p) => varName.includes(p, 1)) &&
+          !seen.has(varName)
+        ) {
           seen.add(varName);
-          secrets.push({ name: varName, envVarName: varName, source: "env-pattern", confidence: 0.7 });
+          secrets.push({
+            name: varName,
+            envVarName: varName,
+            source: "env-pattern",
+            confidence: 0.7,
+          });
         }
       }
     }
 
     for (const filePath of proc.fileWrites) {
-      if (SECRET_FILE_PATTERNS.some((p) => filePath.toLowerCase().includes(p)) && !seen.has(filePath)) {
+      if (
+        SECRET_FILE_PATTERNS.some((p) => filePath.toLowerCase().includes(p)) &&
+        !seen.has(filePath)
+      ) {
         seen.add(filePath);
         const fileName = filePath.split("/").pop() ?? "credential";
-        secrets.push({ name: fileName, envVarName: "CREDENTIAL_FILE", source: "file-path", confidence: 0.6 });
+        secrets.push({
+          name: fileName,
+          envVarName: "CREDENTIAL_FILE",
+          source: "file-path",
+          confidence: 0.6,
+        });
       }
     }
   }
@@ -59,14 +102,28 @@ function toComponentId(name: string): string {
   return collapseAlnumRuns(name, "-");
 }
 
-function aggregateResources(processes: RuntimeProcess[]): ResourceRecommendation {
-  const cpuPeak = Math.max(...processes.map((process) => process.cpuPercent), 5);
-  const memoryPeak = Math.max(...processes.map((process) => process.memoryMb), 128);
+function aggregateResources(
+  processes: RuntimeProcess[],
+): ResourceRecommendation {
+  const cpuPeak = Math.max(
+    ...processes.map((process) => process.cpuPercent),
+    5,
+  );
+  const memoryPeak = Math.max(
+    ...processes.map((process) => process.memoryMb),
+    128,
+  );
 
   const cpuRequestMillicores = Math.max(100, Math.round(cpuPeak * 10 * 0.7));
-  const cpuLimitMillicores = Math.max(cpuRequestMillicores + 100, Math.round(cpuPeak * 10 * 1.4));
+  const cpuLimitMillicores = Math.max(
+    cpuRequestMillicores + 100,
+    Math.round(cpuPeak * 10 * 1.4),
+  );
   const memoryRequestMb = Math.max(128, Math.round(memoryPeak * 0.75));
-  const memoryLimitMb = Math.max(memoryRequestMb + 128, Math.round(memoryPeak * 1.5));
+  const memoryLimitMb = Math.max(
+    memoryRequestMb + 128,
+    Math.round(memoryPeak * 1.5),
+  );
 
   return {
     cpuRequestMillicores,
@@ -78,19 +135,28 @@ function aggregateResources(processes: RuntimeProcess[]): ResourceRecommendation
 
 function hasPersistentWrites(processes: RuntimeProcess[]): boolean {
   return processes.some((process) =>
-    process.fileWrites.some((path) => PERSISTENT_PATH_HINTS.some((hint) => path.startsWith(hint)))
+    process.fileWrites.some((path) =>
+      PERSISTENT_PATH_HINTS.some((hint) => path.startsWith(hint)),
+    ),
   );
 }
 
-function buildRationale(kind: WorkloadKind, flags: { persistent: boolean; scheduled: boolean; stack: StackType }): string[] {
+function buildRationale(
+  kind: WorkloadKind,
+  flags: { persistent: boolean; scheduled: boolean; stack: StackType },
+): string[] {
   const rationale: string[] = [];
 
   if (flags.scheduled) {
-    rationale.push("Observed cron/systemd timer activity mapped to this component.");
+    rationale.push(
+      "Observed cron/systemd timer activity mapped to this component.",
+    );
   }
 
   if (flags.persistent) {
-    rationale.push("Detected persistent file writes under stateful filesystem paths.");
+    rationale.push(
+      "Detected persistent file writes under stateful filesystem paths.",
+    );
   }
 
   if (flags.stack !== "unknown") {
@@ -98,15 +164,21 @@ function buildRationale(kind: WorkloadKind, flags: { persistent: boolean; schedu
   }
 
   if (kind === "Deployment") {
-    rationale.push("No stateful write requirements detected; safe stateless default.");
+    rationale.push(
+      "No stateful write requirements detected; safe stateless default.",
+    );
   }
 
   if (kind === "StatefulSet") {
-    rationale.push("Persistent volume claim recommended to preserve writable state.");
+    rationale.push(
+      "Persistent volume claim recommended to preserve writable state.",
+    );
   }
 
   if (kind === "CronJob") {
-    rationale.push("Batch scheduling pattern indicates Job/CronJob execution model.");
+    rationale.push(
+      "Batch scheduling pattern indicates Job/CronJob execution model.",
+    );
   }
 
   return rationale;
@@ -118,9 +190,18 @@ function detectKind(persistent: boolean, scheduled: boolean): WorkloadKind {
   return "Deployment";
 }
 
-function isJobMappedToComponent(componentName: string, componentCommands: string[], jobCommand: string): boolean {
+function isJobMappedToComponent(
+  componentName: string,
+  componentCommands: string[],
+  jobCommand: string,
+): boolean {
   if (jobCommand.includes(componentName)) return true;
-  if (componentCommands.some((command) => jobCommand.includes(command) || command.includes(jobCommand))) return true;
+  if (
+    componentCommands.some(
+      (command) => jobCommand.includes(command) || command.includes(jobCommand),
+    )
+  )
+    return true;
 
   const normalizedJob = jobCommand.toLowerCase();
   const normalizedName = componentName.toLowerCase().replace(/-/g, " ");
@@ -130,16 +211,36 @@ function isJobMappedToComponent(componentName: string, componentCommands: string
 function detectStackFromCommands(commands: string[]): StackType {
   for (const rawCommand of commands) {
     const command = rawCommand.toLowerCase();
-    if (command.includes("java") || command.includes("spring") || command.includes(".jar")) return "java-spring";
+    if (
+      command.includes("java") ||
+      command.includes("spring") ||
+      command.includes(".jar")
+    )
+      return "java-spring";
     if (command.includes("dotnet") || command.includes(".dll")) return "dotnet";
-    if (command.includes("node") || command.includes("npm") || command.includes("yarn")) return "nodejs";
-    if (command.includes("python") || command.includes("gunicorn") || command.includes("uvicorn")) return "python";
+    if (
+      command.includes("node") ||
+      command.includes("npm") ||
+      command.includes("yarn")
+    )
+      return "nodejs";
+    if (
+      command.includes("python") ||
+      command.includes("gunicorn") ||
+      command.includes("uvicorn")
+    )
+      return "python";
   }
   return "unknown";
 }
 
-function detectStackForComponent(processes: RuntimeProcess[], discovery: DiscoveryResult): StackType {
-  const fromCommands = detectStackFromCommands(processes.map((process) => process.command));
+function detectStackForComponent(
+  processes: RuntimeProcess[],
+  discovery: DiscoveryResult,
+): StackType {
+  const fromCommands = detectStackFromCommands(
+    processes.map((process) => process.command),
+  );
   if (fromCommands !== "unknown") return fromCommands;
 
   const discoveredStacks = discovery.runtime.source?.detectedStacks ?? [];
@@ -147,7 +248,12 @@ function detectStackForComponent(processes: RuntimeProcess[], discovery: Discove
   return preferred ?? "unknown";
 }
 
-function confidenceFor(kind: WorkloadKind, persistent: boolean, scheduled: boolean, stack: StackType): number {
+function confidenceFor(
+  kind: WorkloadKind,
+  persistent: boolean,
+  scheduled: boolean,
+  stack: StackType,
+): number {
   let confidence = 0.8;
 
   if (kind === "CronJob" && scheduled) confidence += 0.1;
@@ -160,7 +266,9 @@ function confidenceFor(kind: WorkloadKind, persistent: boolean, scheduled: boole
   return Math.max(0.55, Math.min(0.98, Number(confidence.toFixed(2))));
 }
 
-export function decomposeRuntime(discovery: DiscoveryResult): DecompositionResult {
+export function decomposeRuntime(
+  discovery: DiscoveryResult,
+): DecompositionResult {
   const byName = new Map<string, RuntimeProcess[]>();
   for (const process of discovery.runtime.processes) {
     const existing = byName.get(process.name);
@@ -178,7 +286,7 @@ export function decomposeRuntime(discovery: DiscoveryResult): DecompositionResul
     const persistent = hasPersistentWrites(processes);
     const componentCommands = processes.map((process) => process.command);
     const scheduledJobs = discovery.runtime.scheduledJobs.filter((job) =>
-      isJobMappedToComponent(name, componentCommands, job.command)
+      isJobMappedToComponent(name, componentCommands, job.command),
     );
 
     const scheduled = scheduledJobs.length > 0;
@@ -187,16 +295,20 @@ export function decomposeRuntime(discovery: DiscoveryResult): DecompositionResul
     const confidence = confidenceFor(kind, persistent, scheduled, stack);
 
     if (persistent && scheduled) {
-      blockers.push(`${name}: both persistent writes and scheduled execution detected; verify workload split.`);
+      blockers.push(
+        `${name}: both persistent writes and scheduled execution detected; verify workload split.`,
+      );
     }
 
-    const ports = Array.from(new Set(processes.flatMap((process) => process.listeningPorts))).sort((a, b) => a - b);
+    const ports = Array.from(
+      new Set(processes.flatMap((process) => process.listeningPorts)),
+    ).sort((a, b) => a - b);
     const dependencies = Array.from(
       new Set(
         discovery.runtime.connections
           .filter((connection) => connection.processName === name)
-          .map((connection) => `${connection.toHost}:${connection.toPort}`)
-      )
+          .map((connection) => `${connection.toHost}:${connection.toPort}`),
+      ),
     ).sort();
 
     recommendations.push({
@@ -215,7 +327,9 @@ export function decomposeRuntime(discovery: DiscoveryResult): DecompositionResul
     });
   }
 
-  recommendations.sort((left, right) => left.componentName.localeCompare(right.componentName));
+  recommendations.sort((left, right) =>
+    left.componentName.localeCompare(right.componentName),
+  );
 
   return {
     recommendations,

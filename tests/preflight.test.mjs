@@ -1,17 +1,35 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { runChecksWithClients, runClusterPreflightChecks } from "../packages/engine/dist/preflight.js";
+import {
+  runChecksWithClients,
+  runClusterPreflightChecks,
+} from "../packages/engine/dist/preflight.js";
 
 // ── Mock API clients ──────────────────────────────────────────────────────────
 
-function makeMockCoreV1({ nodeCount = 1, namespaceExists = true, quotaCount = 0, secretCount = 0, pullSecretCount = 0 } = {}) {
+function makeMockCoreV1({
+  nodeCount = 1,
+  namespaceExists = true,
+  quotaCount = 0,
+  secretCount = 0,
+  pullSecretCount = 0,
+} = {}) {
   return {
-    listNode: async () => ({ body: { items: Array.from({ length: nodeCount }, (_, i) => ({ metadata: { name: `node-${i}` } })) } }),
+    listNode: async () => ({
+      body: {
+        items: Array.from({ length: nodeCount }, (_, i) => ({
+          metadata: { name: `node-${i}` },
+        })),
+      },
+    }),
     readNamespace: async (name) => {
-      if (!namespaceExists) throw new Error(`404: namespace "${name}" not found`);
+      if (!namespaceExists)
+        throw new Error(`404: namespace "${name}" not found`);
       return { body: { metadata: { name } } };
     },
-    listNamespacedResourceQuota: async () => ({ body: { items: Array.from({ length: quotaCount }, () => ({})) } }),
+    listNamespacedResourceQuota: async () => ({
+      body: { items: Array.from({ length: quotaCount }, () => ({})) },
+    }),
     listNamespacedSecret: async () => ({
       body: {
         items: [
@@ -40,11 +58,23 @@ function makeMockStorageV1({ classNames = ["standard"] } = {}) {
 // ── runChecksWithClients tests ────────────────────────────────────────────────
 
 test("runChecksWithClients returns 5 passed checks with healthy mock cluster", async () => {
-  const coreV1 = makeMockCoreV1({ nodeCount: 3, namespaceExists: true, pullSecretCount: 1 });
+  const coreV1 = makeMockCoreV1({
+    nodeCount: 3,
+    namespaceExists: true,
+    pullSecretCount: 1,
+  });
   const storageV1 = makeMockStorageV1({ classNames: ["standard", "fast-ssd"] });
-  const checks = await runChecksWithClients(coreV1, storageV1, { namespace: "test-ns" });
+  const checks = await runChecksWithClients(coreV1, storageV1, {
+    namespace: "test-ns",
+  });
   assert.equal(checks.length, 5);
-  assert.ok(checks.every((c) => c.passed), `Expected all passed; failures: ${checks.filter((c) => !c.passed).map((c) => c.message).join(", ")}`);
+  assert.ok(
+    checks.every((c) => c.passed),
+    `Expected all passed; failures: ${checks
+      .filter((c) => !c.passed)
+      .map((c) => c.message)
+      .join(", ")}`,
+  );
   assert.ok(checks.some((c) => c.id === "k8s-connectivity"));
   assert.ok(checks.some((c) => c.id === "k8s-namespace"));
   assert.ok(checks.some((c) => c.id === "k8s-resource-quota"));
@@ -55,7 +85,9 @@ test("runChecksWithClients returns 5 passed checks with healthy mock cluster", a
 test("runChecksWithClients returns namespace fail when namespace missing", async () => {
   const coreV1 = makeMockCoreV1({ namespaceExists: false });
   const storageV1 = makeMockStorageV1();
-  const checks = await runChecksWithClients(coreV1, storageV1, { namespace: "missing-ns" });
+  const checks = await runChecksWithClients(coreV1, storageV1, {
+    namespace: "missing-ns",
+  });
   const nsCheck = checks.find((c) => c.id === "k8s-namespace");
   assert.ok(nsCheck);
   assert.equal(nsCheck.passed, false);
@@ -65,7 +97,9 @@ test("runChecksWithClients returns namespace fail when namespace missing", async
 test("runChecksWithClients passes resource quota check when no quotas exist", async () => {
   const coreV1 = makeMockCoreV1({ quotaCount: 0 });
   const storageV1 = makeMockStorageV1();
-  const checks = await runChecksWithClients(coreV1, storageV1, { namespace: "test-ns" });
+  const checks = await runChecksWithClients(coreV1, storageV1, {
+    namespace: "test-ns",
+  });
   const quotaCheck = checks.find((c) => c.id === "k8s-resource-quota");
   assert.ok(quotaCheck?.passed);
   assert.ok(quotaCheck?.message.includes("unrestricted"));
@@ -74,7 +108,9 @@ test("runChecksWithClients passes resource quota check when no quotas exist", as
 test("runChecksWithClients passes resource quota check when quotas present", async () => {
   const coreV1 = makeMockCoreV1({ quotaCount: 2 });
   const storageV1 = makeMockStorageV1();
-  const checks = await runChecksWithClients(coreV1, storageV1, { namespace: "test-ns" });
+  const checks = await runChecksWithClients(coreV1, storageV1, {
+    namespace: "test-ns",
+  });
   const quotaCheck = checks.find((c) => c.id === "k8s-resource-quota");
   assert.ok(quotaCheck?.passed);
 });
@@ -82,7 +118,10 @@ test("runChecksWithClients passes resource quota check when quotas present", asy
 test("runChecksWithClients storage class check passes when required class found", async () => {
   const coreV1 = makeMockCoreV1();
   const storageV1 = makeMockStorageV1({ classNames: ["fast-ssd", "standard"] });
-  const checks = await runChecksWithClients(coreV1, storageV1, { namespace: "test-ns", requiredStorageClass: "fast-ssd" });
+  const checks = await runChecksWithClients(coreV1, storageV1, {
+    namespace: "test-ns",
+    requiredStorageClass: "fast-ssd",
+  });
   const scCheck = checks.find((c) => c.id === "k8s-storage-class");
   assert.ok(scCheck?.passed);
   assert.ok(scCheck?.message.includes("fast-ssd"));
@@ -91,7 +130,10 @@ test("runChecksWithClients storage class check passes when required class found"
 test("runChecksWithClients storage class check fails when required class missing", async () => {
   const coreV1 = makeMockCoreV1();
   const storageV1 = makeMockStorageV1({ classNames: ["standard"] });
-  const checks = await runChecksWithClients(coreV1, storageV1, { namespace: "test-ns", requiredStorageClass: "premium-io" });
+  const checks = await runChecksWithClients(coreV1, storageV1, {
+    namespace: "test-ns",
+    requiredStorageClass: "premium-io",
+  });
   const scCheck = checks.find((c) => c.id === "k8s-storage-class");
   assert.ok(scCheck);
   assert.equal(scCheck.passed, false);
@@ -101,7 +143,9 @@ test("runChecksWithClients storage class check fails when required class missing
 test("runChecksWithClients storage class check passes when no required class specified and classes available", async () => {
   const coreV1 = makeMockCoreV1();
   const storageV1 = makeMockStorageV1({ classNames: ["standard"] });
-  const checks = await runChecksWithClients(coreV1, storageV1, { namespace: "test-ns" });
+  const checks = await runChecksWithClients(coreV1, storageV1, {
+    namespace: "test-ns",
+  });
   const scCheck = checks.find((c) => c.id === "k8s-storage-class");
   assert.ok(scCheck?.passed);
 });
@@ -109,7 +153,9 @@ test("runChecksWithClients storage class check passes when no required class spe
 test("runChecksWithClients image pull secret check notes pull secrets found", async () => {
   const coreV1 = makeMockCoreV1({ pullSecretCount: 2 });
   const storageV1 = makeMockStorageV1();
-  const checks = await runChecksWithClients(coreV1, storageV1, { namespace: "test-ns" });
+  const checks = await runChecksWithClients(coreV1, storageV1, {
+    namespace: "test-ns",
+  });
   const secretCheck = checks.find((c) => c.id === "k8s-image-pull-secret");
   assert.ok(secretCheck?.passed);
   assert.ok(secretCheck?.message.includes("2 pull secret(s)"));
@@ -118,7 +164,9 @@ test("runChecksWithClients image pull secret check notes pull secrets found", as
 test("runChecksWithClients image pull secret check passes with note when no pull secrets", async () => {
   const coreV1 = makeMockCoreV1({ pullSecretCount: 0 });
   const storageV1 = makeMockStorageV1();
-  const checks = await runChecksWithClients(coreV1, storageV1, { namespace: "test-ns" });
+  const checks = await runChecksWithClients(coreV1, storageV1, {
+    namespace: "test-ns",
+  });
   const secretCheck = checks.find((c) => c.id === "k8s-image-pull-secret");
   assert.ok(secretCheck?.passed);
   assert.ok(secretCheck?.message.includes("private registries"));
@@ -127,12 +175,16 @@ test("runChecksWithClients image pull secret check passes with note when no pull
 test("runChecksWithClients namespace check fails with generic error (non-404)", async () => {
   const errorCoreV1 = {
     listNode: async () => ({ body: { items: [{}] } }),
-    readNamespace: async () => { throw new Error("403: Forbidden - RBAC policy denied"); },
+    readNamespace: async () => {
+      throw new Error("403: Forbidden - RBAC policy denied");
+    },
     listNamespacedResourceQuota: async () => ({ body: { items: [] } }),
     listNamespacedSecret: async () => ({ body: { items: [] } }),
   };
   const storageV1 = makeMockStorageV1();
-  const checks = await runChecksWithClients(errorCoreV1, storageV1, { namespace: "restricted-ns" });
+  const checks = await runChecksWithClients(errorCoreV1, storageV1, {
+    namespace: "restricted-ns",
+  });
   const nsCheck = checks.find((c) => c.id === "k8s-namespace");
   assert.ok(nsCheck);
   assert.equal(nsCheck.passed, false);
@@ -148,24 +200,40 @@ test("runChecksWithClients returns direct response body when no body wrapper pre
     listNamespacedSecret: async () => ({ items: [] }),
   };
   const storageV1 = {
-    listStorageClass: async () => ({ items: [{ metadata: { name: "standard" } }] }),
+    listStorageClass: async () => ({
+      items: [{ metadata: { name: "standard" } }],
+    }),
   };
-  const checks = await runChecksWithClients(coreV1, storageV1, { namespace: "test-ns" });
+  const checks = await runChecksWithClients(coreV1, storageV1, {
+    namespace: "test-ns",
+  });
   assert.equal(checks.length, 5);
   assert.ok(checks.every((c) => c.passed));
 });
 
 test("runChecksWithClients handles API errors gracefully returning failed checks", async () => {
   const errorCoreV1 = {
-    listNode: async () => { throw new Error("ECONNREFUSED"); },
-    readNamespace: async () => { throw new Error("404: not found"); },
-    listNamespacedResourceQuota: async () => { throw new Error("403: forbidden"); },
-    listNamespacedSecret: async () => { throw new Error("503: unavailable"); },
+    listNode: async () => {
+      throw new Error("ECONNREFUSED");
+    },
+    readNamespace: async () => {
+      throw new Error("404: not found");
+    },
+    listNamespacedResourceQuota: async () => {
+      throw new Error("403: forbidden");
+    },
+    listNamespacedSecret: async () => {
+      throw new Error("503: unavailable");
+    },
   };
   const errorStorageV1 = {
-    listStorageClass: async () => { throw new Error("ETIMEDOUT"); },
+    listStorageClass: async () => {
+      throw new Error("ETIMEDOUT");
+    },
   };
-  const checks = await runChecksWithClients(errorCoreV1, errorStorageV1, { namespace: "test-ns" });
+  const checks = await runChecksWithClients(errorCoreV1, errorStorageV1, {
+    namespace: "test-ns",
+  });
   assert.equal(checks.length, 5);
   assert.ok(checks.some((c) => c.id === "k8s-connectivity" && !c.passed));
 });
@@ -198,7 +266,11 @@ test("runClusterPreflightChecks returns failed checks for invalid kubeconfig pat
   });
   assert.equal(checks.length, 5);
   assert.ok(checks.every((c) => !c.passed));
-  assert.ok(checks[0].message.includes("failed") || checks[0].message.includes("unavailable") || checks[0].message.includes("load"));
+  assert.ok(
+    checks[0].message.includes("failed") ||
+      checks[0].message.includes("unavailable") ||
+      checks[0].message.includes("load"),
+  );
 });
 
 test("runClusterPreflightChecks returns failed checks for malformed kubeconfig string", async () => {
@@ -254,10 +326,19 @@ function prepBundleWithKube(label = "strat-kube-") {
   mkdirSync(join(dir, "reports"), { recursive: true });
   writeFileSync(
     join(dir, "reports/migration-summary.json"),
-    JSON.stringify({ workloadCount: 2, blockers: [], validation: { findings: [] }, strategy: "balanced" }),
-    "utf8"
+    JSON.stringify({
+      workloadCount: 2,
+      blockers: [],
+      validation: { findings: [] },
+      strategy: "balanced",
+    }),
+    "utf8",
   );
-  writeFileSync(join(dir, "reports/readiness.json"), JSON.stringify({ score: 85 }), "utf8");
+  writeFileSync(
+    join(dir, "reports/readiness.json"),
+    JSON.stringify({ score: 85 }),
+    "utf8",
+  );
   return dir;
 }
 
@@ -271,13 +352,20 @@ test("runExecutionPreflight with kubeconfig set but no cluster-preflight.json re
     kubeContext: "staging-ctx",
     kubeNamespace: "migration-ns",
   });
-  submitExecutionReview({ bundleDir, by: "reviewer", decision: "accept", notes: "ok" });
+  submitExecutionReview({
+    bundleDir,
+    by: "reviewer",
+    decision: "accept",
+    notes: "ok",
+  });
   registerExecutionApproval({ bundleDir, by: "approver-1" });
   registerExecutionApproval({ bundleDir, by: "approver-2" });
 
   const preflight = runExecutionPreflight({ bundleDir });
   assert.equal(preflight.state, "EXECUTION_READY");
-  const clusterCheck = preflight.preflightChecks.find((c) => c.id === "k8s-cluster");
+  const clusterCheck = preflight.preflightChecks.find(
+    (c) => c.id === "k8s-cluster",
+  );
   assert.ok(clusterCheck?.passed);
   assert.ok(clusterCheck?.message.includes("runClusterPreflightChecks"));
   rmSync(bundleDir, { recursive: true, force: true });
@@ -291,19 +379,42 @@ test("runExecutionPreflight with cached cluster-preflight.json includes those ch
     targetEnvironment: "prod",
     kubeconfig: "/etc/kubeconfig.yaml",
   });
-  submitExecutionReview({ bundleDir, by: "reviewer", decision: "accept", notes: "ok" });
+  submitExecutionReview({
+    bundleDir,
+    by: "reviewer",
+    decision: "accept",
+    notes: "ok",
+  });
   registerExecutionApproval({ bundleDir, by: "approver-1" });
   registerExecutionApproval({ bundleDir, by: "approver-2" });
 
   const clusterChecks = [
-    { id: "k8s-connectivity", title: "K8s connectivity", passed: true, message: "API reachable." },
-    { id: "k8s-namespace", title: "Target namespace", passed: true, message: "Namespace ready." },
+    {
+      id: "k8s-connectivity",
+      title: "K8s connectivity",
+      passed: true,
+      message: "API reachable.",
+    },
+    {
+      id: "k8s-namespace",
+      title: "Target namespace",
+      passed: true,
+      message: "Namespace ready.",
+    },
   ];
-  writeFileSync(join(bundleDir, "reports/cluster-preflight.json"), JSON.stringify(clusterChecks), "utf8");
+  writeFileSync(
+    join(bundleDir, "reports/cluster-preflight.json"),
+    JSON.stringify(clusterChecks),
+    "utf8",
+  );
 
   const preflight = runExecutionPreflight({ bundleDir });
   assert.equal(preflight.state, "EXECUTION_READY");
-  assert.ok(preflight.preflightChecks.some((c) => c.id === "k8s-connectivity" && c.passed));
+  assert.ok(
+    preflight.preflightChecks.some(
+      (c) => c.id === "k8s-connectivity" && c.passed,
+    ),
+  );
   rmSync(bundleDir, { recursive: true, force: true });
 });
 
@@ -315,13 +426,24 @@ test("runExecutionPreflight with malformed cluster-preflight.json returns failed
     targetEnvironment: "prod",
     kubeconfig: "/etc/kubeconfig.yaml",
   });
-  submitExecutionReview({ bundleDir, by: "reviewer", decision: "accept", notes: "ok" });
+  submitExecutionReview({
+    bundleDir,
+    by: "reviewer",
+    decision: "accept",
+    notes: "ok",
+  });
   registerExecutionApproval({ bundleDir, by: "approver-1" });
   registerExecutionApproval({ bundleDir, by: "approver-2" });
-  writeFileSync(join(bundleDir, "reports/cluster-preflight.json"), "{ malformed json", "utf8");
+  writeFileSync(
+    join(bundleDir, "reports/cluster-preflight.json"),
+    "{ malformed json",
+    "utf8",
+  );
 
   const preflight = runExecutionPreflight({ bundleDir });
   assert.equal(preflight.state, "FAILED");
-  assert.ok(preflight.preflightChecks.some((c) => c.id === "k8s-cluster" && !c.passed));
+  assert.ok(
+    preflight.preflightChecks.some((c) => c.id === "k8s-cluster" && !c.passed),
+  );
   rmSync(bundleDir, { recursive: true, force: true });
 });

@@ -30,7 +30,10 @@ export type RuntimeWindowProfile = {
 function percentile(values: number[], p: number): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((left, right) => left - right);
-  const index = Math.max(0, Math.min(sorted.length - 1, Math.floor((p / 100) * (sorted.length - 1))));
+  const index = Math.max(
+    0,
+    Math.min(sorted.length - 1, Math.floor((p / 100) * (sorted.length - 1))),
+  );
   return sorted[index];
 }
 
@@ -61,75 +64,123 @@ function computeWindowMinutes(samples: RuntimeWindowSample[]): number {
     .filter((value) => Number.isFinite(value))
     .sort((left, right) => left - right);
   if (timestamps.length < 2) return 0;
-  return Math.max(0, Math.round((timestamps[timestamps.length - 1] - timestamps[0]) / 60000));
+  return Math.max(
+    0,
+    Math.round((timestamps[timestamps.length - 1] - timestamps[0]) / 60000),
+  );
 }
 
-export function buildRuntimeProfileSummary(discovery: DiscoveryResult): RuntimeProfileSummary {
+export function buildRuntimeProfileSummary(
+  discovery: DiscoveryResult,
+): RuntimeProfileSummary {
   const processes = [...discovery.runtime.processes];
   const topCpu = [...processes]
     .sort((left, right) => right.cpuPercent - left.cpuPercent)
     .slice(0, 5)
-    .map((process) => ({ processName: process.name, cpuPercent: process.cpuPercent }));
+    .map((process) => ({
+      processName: process.name,
+      cpuPercent: process.cpuPercent,
+    }));
   const topMemory = [...processes]
     .sort((left, right) => right.memoryMb - left.memoryMb)
     .slice(0, 5)
-    .map((process) => ({ processName: process.name, memoryMb: process.memoryMb }));
+    .map((process) => ({
+      processName: process.name,
+      memoryMb: process.memoryMb,
+    }));
 
   return {
     processCount: processes.length,
-    totalCpuPercent: Number(processes.reduce((sum, process) => sum + process.cpuPercent, 0).toFixed(2)),
-    totalMemoryMb: processes.reduce((sum, process) => sum + process.memoryMb, 0),
+    totalCpuPercent: Number(
+      processes
+        .reduce((sum, process) => sum + process.cpuPercent, 0)
+        .toFixed(2),
+    ),
+    totalMemoryMb: processes.reduce(
+      (sum, process) => sum + process.memoryMb,
+      0,
+    ),
     topCpuProcesses: topCpu,
     topMemoryProcesses: topMemory,
   };
 }
 
-export function buildRuntimeWindowProfile(discovery: DiscoveryResult): RuntimeWindowProfile {
+export function buildRuntimeWindowProfile(
+  discovery: DiscoveryResult,
+): RuntimeWindowProfile {
   const samples = normalizeSamples(discovery);
-  const byProcess = new Map<string, Array<{ cpuPercent: number; memoryMb: number }>>();
+  const byProcess = new Map<
+    string,
+    Array<{ cpuPercent: number; memoryMb: number }>
+  >();
 
   for (const sample of samples) {
     for (const process of sample.processes) {
       const bucket = byProcess.get(process.processName) ?? [];
-      bucket.push({ cpuPercent: process.cpuPercent, memoryMb: process.memoryMb });
+      bucket.push({
+        cpuPercent: process.cpuPercent,
+        memoryMb: process.memoryMb,
+      });
       byProcess.set(process.processName, bucket);
     }
   }
 
-  const processProfiles = [...byProcess.entries()].map(([processName, points]) => {
-    const cpu = points.map((item) => item.cpuPercent);
-    const memory = points.map((item) => item.memoryMb);
-    const avgCpu = cpu.reduce((sum, value) => sum + value, 0) / cpu.length;
-    const avgMemory = memory.reduce((sum, value) => sum + value, 0) / memory.length;
-    const peakCpu = Math.max(...cpu);
-    const peakMemory = Math.max(...memory);
-    const varianceScore = round(
-      Math.max(0, Math.min(1, (peakCpu - avgCpu) / Math.max(1, avgCpu) + (peakMemory - avgMemory) / Math.max(1, avgMemory)))
-    );
-    const confidence = round(Math.max(0.55, Math.min(0.99, 0.9 - varianceScore * 0.2 + Math.min(0.08, points.length * 0.01))));
+  const processProfiles = [...byProcess.entries()].map(
+    ([processName, points]) => {
+      const cpu = points.map((item) => item.cpuPercent);
+      const memory = points.map((item) => item.memoryMb);
+      const avgCpu = cpu.reduce((sum, value) => sum + value, 0) / cpu.length;
+      const avgMemory =
+        memory.reduce((sum, value) => sum + value, 0) / memory.length;
+      const peakCpu = Math.max(...cpu);
+      const peakMemory = Math.max(...memory);
+      const varianceScore = round(
+        Math.max(
+          0,
+          Math.min(
+            1,
+            (peakCpu - avgCpu) / Math.max(1, avgCpu) +
+              (peakMemory - avgMemory) / Math.max(1, avgMemory),
+          ),
+        ),
+      );
+      const confidence = round(
+        Math.max(
+          0.55,
+          Math.min(
+            0.99,
+            0.9 - varianceScore * 0.2 + Math.min(0.08, points.length * 0.01),
+          ),
+        ),
+      );
 
-    return {
-      processName,
-      sampleCount: points.length,
-      avgCpuPercent: round(avgCpu),
-      peakCpuPercent: round(peakCpu),
-      p95CpuPercent: round(percentile(cpu, 95)),
-      avgMemoryMb: round(avgMemory),
-      peakMemoryMb: round(peakMemory),
-      p95MemoryMb: round(percentile(memory, 95)),
-      varianceScore,
-      confidence,
-    };
-  });
+      return {
+        processName,
+        sampleCount: points.length,
+        avgCpuPercent: round(avgCpu),
+        peakCpuPercent: round(peakCpu),
+        p95CpuPercent: round(percentile(cpu, 95)),
+        avgMemoryMb: round(avgMemory),
+        peakMemoryMb: round(peakMemory),
+        p95MemoryMb: round(percentile(memory, 95)),
+        varianceScore,
+        confidence,
+      };
+    },
+  );
 
   return {
     sampleCount: samples.length,
     windowMinutes: computeWindowMinutes(samples),
-    processProfiles: processProfiles.sort((left, right) => right.avgCpuPercent - left.avgCpuPercent),
+    processProfiles: processProfiles.sort(
+      (left, right) => right.avgCpuPercent - left.avgCpuPercent,
+    ),
   };
 }
 
-export function renderRuntimeWindowProfileMarkdown(profile: RuntimeWindowProfile): string {
+export function renderRuntimeWindowProfileMarkdown(
+  profile: RuntimeWindowProfile,
+): string {
   const lines: string[] = [];
   lines.push("# Runtime Window Profile");
   lines.push("");
@@ -147,7 +198,7 @@ export function renderRuntimeWindowProfileMarkdown(profile: RuntimeWindowProfile
   for (const item of profile.processProfiles) {
     lines.push(`- ${item.processName}`);
     lines.push(
-      `  avgCPU=${item.avgCpuPercent}% peakCPU=${item.peakCpuPercent}% p95CPU=${item.p95CpuPercent}% avgMem=${item.avgMemoryMb}MB peakMem=${item.peakMemoryMb}MB p95Mem=${item.p95MemoryMb}MB variance=${item.varianceScore} confidence=${item.confidence}`
+      `  avgCPU=${item.avgCpuPercent}% peakCPU=${item.peakCpuPercent}% p95CPU=${item.p95CpuPercent}% avgMem=${item.avgMemoryMb}MB peakMem=${item.peakMemoryMb}MB p95Mem=${item.p95MemoryMb}MB variance=${item.varianceScore} confidence=${item.confidence}`,
     );
   }
   lines.push("");

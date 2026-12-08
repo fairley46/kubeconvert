@@ -11,7 +11,10 @@ function defaultPort(component: WorkloadRecommendation): number {
   return component.ports[0] ?? 8080;
 }
 
-function dockerBaseFor(stack: StackType): { image: string; packageCmd: string } {
+function dockerBaseFor(stack: StackType): {
+  image: string;
+  packageCmd: string;
+} {
   if (stack === "java-spring") {
     return {
       image: "eclipse-temurin:21-jre-alpine",
@@ -46,9 +49,12 @@ function dockerBaseFor(stack: StackType): { image: string; packageCmd: string } 
   };
 }
 
-function runtimeCommandFor(stack: StackType, component: WorkloadRecommendation): string {
+function runtimeCommandFor(
+  stack: StackType,
+  component: WorkloadRecommendation,
+): string {
   if (stack === "java-spring") {
-    return "CMD [\"sh\", \"-c\", \"java -jar /app/app.jar\"]";
+    return 'CMD ["sh", "-c", "java -jar /app/app.jar"]';
   }
 
   if (stack === "dotnet") {
@@ -56,11 +62,11 @@ function runtimeCommandFor(stack: StackType, component: WorkloadRecommendation):
   }
 
   if (stack === "nodejs") {
-    return "CMD [\"sh\", \"-c\", \"node /app/index.js\"]";
+    return 'CMD ["sh", "-c", "node /app/index.js"]';
   }
 
   if (stack === "python") {
-    return "CMD [\"sh\", \"-c\", \"python /app/main.py\"]";
+    return 'CMD ["sh", "-c", "python /app/main.py"]';
   }
 
   return `CMD ["/bin/sh", "-c", "echo 'override runtime command for ${component.componentName}' && sleep infinity"]`;
@@ -110,7 +116,7 @@ function valuesYaml(recommendations: WorkloadRecommendation[]): string {
   lines.push("    allowPrivilegeEscalation: false");
   lines.push("    readOnlyRootFilesystem: false");
   lines.push("    capabilities:");
-  lines.push("      drop: [\"ALL\"]");
+  lines.push('      drop: ["ALL"]');
   lines.push("");
   lines.push("components:");
 
@@ -119,17 +125,27 @@ function valuesYaml(recommendations: WorkloadRecommendation[]): string {
     lines.push(`    name: ${item.componentName}`);
     lines.push(`    stack: ${item.stack}`);
     lines.push(`    kind: ${item.kind}`);
-    lines.push(`    replicas: ${item.kind === "StatefulSet" ? 1 : item.kind === "CronJob" ? 1 : 2}`);
+    lines.push(
+      `    replicas: ${item.kind === "StatefulSet" ? 1 : item.kind === "CronJob" ? 1 : 2}`,
+    );
     lines.push(`    image: ${item.imageTag}`);
-    lines.push(`    schedule: ${item.schedule ? `"${item.schedule}"` : "\"\""}`);
+    lines.push(`    schedule: ${item.schedule ? `"${item.schedule}"` : '""'}`);
     lines.push(`    ports: [${item.ports.join(", ")}]`);
     lines.push("    resources:");
     lines.push("      requests:");
-    lines.push(`        cpu: ${item.resourceRecommendation.cpuRequestMillicores}m`);
-    lines.push(`        memory: ${item.resourceRecommendation.memoryRequestMb}Mi`);
+    lines.push(
+      `        cpu: ${item.resourceRecommendation.cpuRequestMillicores}m`,
+    );
+    lines.push(
+      `        memory: ${item.resourceRecommendation.memoryRequestMb}Mi`,
+    );
     lines.push("      limits:");
-    lines.push(`        cpu: ${item.resourceRecommendation.cpuLimitMillicores}m`);
-    lines.push(`        memory: ${item.resourceRecommendation.memoryLimitMb}Mi`);
+    lines.push(
+      `        cpu: ${item.resourceRecommendation.cpuLimitMillicores}m`,
+    );
+    lines.push(
+      `        memory: ${item.resourceRecommendation.memoryLimitMb}Mi`,
+    );
     lines.push("    probes:");
     lines.push("      readinessPath: /health/ready");
     lines.push("      livenessPath: /health/live");
@@ -137,12 +153,16 @@ function valuesYaml(recommendations: WorkloadRecommendation[]): string {
     lines.push("    envConfig: []");
     const secretNames = (item.secrets ?? []).map((s) => s.envVarName);
     if (secretNames.length > 0) {
-      lines.push(`    envSecret: [${secretNames.map((n) => `"${n}"`).join(", ")}]`);
+      lines.push(
+        `    envSecret: [${secretNames.map((n) => `"${n}"`).join(", ")}]`,
+      );
     } else {
       lines.push("    envSecret: []");
     }
     if (secretNames.length > 0) {
-      lines.push(`    secretKeys: [${secretNames.map((n) => `"${n}"`).join(", ")}]`);
+      lines.push(
+        `    secretKeys: [${secretNames.map((n) => `"${n}"`).join(", ")}]`,
+      );
     } else {
       lines.push("    secretKeys: []");
     }
@@ -386,7 +406,9 @@ spec:
 `;
 }
 
-function terraformMain(provider: "aws" | "azure" | "gcp" | "openstack"): string {
+function terraformMain(
+  provider: "aws" | "azure" | "gcp" | "openstack",
+): string {
   if (provider === "aws") {
     return `terraform {
   required_version = ">= 1.6.0"
@@ -479,15 +501,17 @@ module "migration_namespace" {
 `;
 }
 
-function terraformVariables(provider: "aws" | "azure" | "gcp" | "openstack"): string {
+function terraformVariables(
+  provider: "aws" | "azure" | "gcp" | "openstack",
+): string {
   const lines = [
     'variable "namespace" {',
-    '  type    = string',
+    "  type    = string",
     '  default = "kubeconvert-migration"',
     "}",
     "",
     'variable "region" {',
-    '  type    = string',
+    "  type    = string",
     '  default = "us-east-1"',
     "}",
   ];
@@ -511,7 +535,7 @@ function terraformVariables(provider: "aws" | "azure" | "gcp" | "openstack"): st
       'variable "password" {',
       "  type = string",
       "  sensitive = true",
-      "}"
+      "}",
     );
   }
 
@@ -525,7 +549,9 @@ function terraformOutputs(): string {
 `;
 }
 
-function terraformReadme(provider: "aws" | "azure" | "gcp" | "openstack"): string {
+function terraformReadme(
+  provider: "aws" | "azure" | "gcp" | "openstack",
+): string {
   return `# ${provider.toUpperCase()} Terraform Scaffold
 
 This module set is generated by KubeConvert for migration bootstrapping.
@@ -547,8 +573,12 @@ function decompositionReport(result: DecompositionResult): string {
     lines.push(`- Kind: ${recommendation.kind}`);
     lines.push(`- Stack: ${recommendation.stack}`);
     lines.push(`- Confidence: ${recommendation.confidence}`);
-    lines.push(`- Ports: ${recommendation.ports.length > 0 ? recommendation.ports.join(", ") : "none"}`);
-    lines.push(`- Dependencies: ${recommendation.dependencies.length > 0 ? recommendation.dependencies.join(", ") : "none"}`);
+    lines.push(
+      `- Ports: ${recommendation.ports.length > 0 ? recommendation.ports.join(", ") : "none"}`,
+    );
+    lines.push(
+      `- Dependencies: ${recommendation.dependencies.length > 0 ? recommendation.dependencies.join(", ") : "none"}`,
+    );
     lines.push("- Rationale:");
     for (const rationale of recommendation.rationale) {
       lines.push(`  - ${rationale}`);
@@ -582,11 +612,15 @@ function securityReport(recommendations: WorkloadRecommendation[]): string {
   ];
 
   for (const recommendation of recommendations) {
-    lines.push(`- ${recommendation.componentName}: stack=${recommendation.stack}, kind=${recommendation.kind}`);
+    lines.push(
+      `- ${recommendation.componentName}: stack=${recommendation.stack}, kind=${recommendation.kind}`,
+    );
   }
 
   lines.push("");
-  lines.push("Review all generated probes and environment injection before production rollout.");
+  lines.push(
+    "Review all generated probes and environment injection before production rollout.",
+  );
 
   return `${lines.join("\n")}\n`;
 }
@@ -595,20 +629,28 @@ function vmDnaReport(discovery: DiscoveryResult): string {
   return JSON.stringify(discovery, null, 2);
 }
 
-export function secretsManagementGuide(recommendations: WorkloadRecommendation[]): string {
+export function secretsManagementGuide(
+  recommendations: WorkloadRecommendation[],
+): string {
   const lines: string[] = [];
   lines.push("# Secrets Management Guide");
   lines.push("");
-  lines.push("Generated by KubeConvert. Review before deploying to any environment.");
+  lines.push(
+    "Generated by KubeConvert. Review before deploying to any environment.",
+  );
   lines.push("");
 
   const allSecrets = recommendations.flatMap((r) =>
-    (r.secrets ?? []).map((s) => ({ component: r.componentName, ...s }))
+    (r.secrets ?? []).map((s) => ({ component: r.componentName, ...s })),
   );
 
   if (allSecrets.length === 0) {
-    lines.push("No secrets were automatically detected in the runtime snapshot.");
-    lines.push("Review process environment and configuration files manually before deployment.");
+    lines.push(
+      "No secrets were automatically detected in the runtime snapshot.",
+    );
+    lines.push(
+      "Review process environment and configuration files manually before deployment.",
+    );
   } else {
     lines.push("## Detected Secrets by Component");
     lines.push("");
@@ -624,7 +666,9 @@ export function secretsManagementGuide(recommendations: WorkloadRecommendation[]
       lines.push("| Secret Name | Source | Confidence |");
       lines.push("|-------------|--------|------------|");
       for (const s of secrets) {
-        lines.push(`| \`${s.envVarName}\` | ${s.source} | ${Math.round(s.confidence * 100)}% |`);
+        lines.push(
+          `| \`${s.envVarName}\` | ${s.source} | ${Math.round(s.confidence * 100)}% |`,
+        );
       }
       lines.push("");
     }
@@ -638,7 +682,9 @@ export function secretsManagementGuide(recommendations: WorkloadRecommendation[]
   lines.push("  --from-literal=MY_SECRET_KEY=<value> \\");
   lines.push("  -n <namespace>");
   lines.push("```");
-  lines.push("The generated Helm chart already mounts this secret via `envFrom.secretRef`.");
+  lines.push(
+    "The generated Helm chart already mounts this secret via `envFrom.secretRef`.",
+  );
   lines.push("");
   lines.push("### Option 2: External Secrets Operator");
   lines.push("```yaml");
@@ -660,67 +706,128 @@ export function secretsManagementGuide(recommendations: WorkloadRecommendation[]
   lines.push("```");
   lines.push("");
   lines.push("### Option 3: Vault Agent Sidecar");
-  lines.push("Add the following annotation to the Pod spec in `helm/templates/workloads.yaml`:");
+  lines.push(
+    "Add the following annotation to the Pod spec in `helm/templates/workloads.yaml`:",
+  );
   lines.push("```yaml");
   lines.push("annotations:");
-  lines.push("  vault.hashicorp.com/agent-inject: \"true\"");
-  lines.push("  vault.hashicorp.com/role: \"<app-role>\"");
-  lines.push("  vault.hashicorp.com/agent-inject-secret-app.env: \"secret/data/<app>\"");
+  lines.push('  vault.hashicorp.com/agent-inject: "true"');
+  lines.push('  vault.hashicorp.com/role: "<app-role>"');
+  lines.push(
+    '  vault.hashicorp.com/agent-inject-secret-app.env: "secret/data/<app>"',
+  );
   lines.push("```");
   lines.push("");
 
   const allSecretNames = allSecrets.map((s) => s.envVarName);
   if (allSecretNames.length > 0) {
-    lines.push("## Before / After: What the App Expects vs What Kubernetes Provides");
+    lines.push(
+      "## Before / After: What the App Expects vs What Kubernetes Provides",
+    );
     lines.push("");
     lines.push("| Environment Variable | VM Source | Kubernetes Source |");
     lines.push("|----------------------|-----------|-------------------|");
     for (const secretRef of allSecrets) {
-      const vmSrc = secretRef.source === "file-path" ? "Config file / credential file" : "Environment variable (direct)";
-      lines.push(`| \`${secretRef.envVarName}\` | ${vmSrc} | Kubernetes Secret → \`envFrom.secretRef\` |`);
+      const vmSrc =
+        secretRef.source === "file-path"
+          ? "Config file / credential file"
+          : "Environment variable (direct)";
+      lines.push(
+        `| \`${secretRef.envVarName}\` | ${vmSrc} | Kubernetes Secret → \`envFrom.secretRef\` |`,
+      );
     }
     lines.push("");
   }
 
-  lines.push("Replace all `PLACEHOLDER` values in `helm/templates/config.yaml` before deployment.");
+  lines.push(
+    "Replace all `PLACEHOLDER` values in `helm/templates/config.yaml` before deployment.",
+  );
 
   return `${lines.join("\n")}\n`;
 }
 
-function addArtifact(artifacts: GeneratedArtifact[], path: string, content: string): void {
+function addArtifact(
+  artifacts: GeneratedArtifact[],
+  path: string,
+  content: string,
+): void {
   artifacts.push({ path, content });
 }
 
 export function generateArtifacts(
   migrationId: string,
   discovery: DiscoveryResult,
-  decomposition: DecompositionResult
+  decomposition: DecompositionResult,
 ): ArtifactBundle {
   const artifacts: GeneratedArtifact[] = [];
 
   for (const component of decomposition.recommendations) {
-    addArtifact(artifacts, `docker/${component.componentId}/Dockerfile`, dockerfileFor(component));
+    addArtifact(
+      artifacts,
+      `docker/${component.componentId}/Dockerfile`,
+      dockerfileFor(component),
+    );
   }
 
   addArtifact(artifacts, "helm/Chart.yaml", chartYaml(migrationId));
-  addArtifact(artifacts, "helm/values.yaml", valuesYaml(decomposition.recommendations));
-  addArtifact(artifacts, "helm/templates/serviceaccount.yaml", serviceAccountTemplate());
+  addArtifact(
+    artifacts,
+    "helm/values.yaml",
+    valuesYaml(decomposition.recommendations),
+  );
+  addArtifact(
+    artifacts,
+    "helm/templates/serviceaccount.yaml",
+    serviceAccountTemplate(),
+  );
   addArtifact(artifacts, "helm/templates/config.yaml", configTemplates());
   addArtifact(artifacts, "helm/templates/workloads.yaml", workloadsTemplate());
   addArtifact(artifacts, "helm/templates/services.yaml", servicesTemplate());
-  addArtifact(artifacts, "helm/templates/networkpolicy.yaml", networkPolicyTemplate());
+  addArtifact(
+    artifacts,
+    "helm/templates/networkpolicy.yaml",
+    networkPolicyTemplate(),
+  );
 
   for (const provider of ["aws", "azure", "gcp", "openstack"] as const) {
-    addArtifact(artifacts, `terraform/${provider}/main.tf`, terraformMain(provider));
-    addArtifact(artifacts, `terraform/${provider}/variables.tf`, terraformVariables(provider));
-    addArtifact(artifacts, `terraform/${provider}/outputs.tf`, terraformOutputs());
-    addArtifact(artifacts, `terraform/${provider}/README.md`, terraformReadme(provider));
+    addArtifact(
+      artifacts,
+      `terraform/${provider}/main.tf`,
+      terraformMain(provider),
+    );
+    addArtifact(
+      artifacts,
+      `terraform/${provider}/variables.tf`,
+      terraformVariables(provider),
+    );
+    addArtifact(
+      artifacts,
+      `terraform/${provider}/outputs.tf`,
+      terraformOutputs(),
+    );
+    addArtifact(
+      artifacts,
+      `terraform/${provider}/README.md`,
+      terraformReadme(provider),
+    );
   }
 
-  addArtifact(artifacts, "reports/decomposition.md", decompositionReport(decomposition));
-  addArtifact(artifacts, "reports/security-baseline.md", securityReport(decomposition.recommendations));
+  addArtifact(
+    artifacts,
+    "reports/decomposition.md",
+    decompositionReport(decomposition),
+  );
+  addArtifact(
+    artifacts,
+    "reports/security-baseline.md",
+    securityReport(decomposition.recommendations),
+  );
   addArtifact(artifacts, "reports/vm-dna.json", vmDnaReport(discovery));
-  addArtifact(artifacts, "reports/secrets-management.md", secretsManagementGuide(decomposition.recommendations));
+  addArtifact(
+    artifacts,
+    "reports/secrets-management.md",
+    secretsManagementGuide(decomposition.recommendations),
+  );
 
   return { artifacts };
 }

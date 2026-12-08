@@ -19,7 +19,11 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-function assertAllowedState(job: ExecutionJob, allowed: ExecutionJob["state"][], action: string): void {
+function assertAllowedState(
+  job: ExecutionJob,
+  allowed: ExecutionJob["state"][],
+  action: string,
+): void {
   if (!allowed.includes(job.state)) {
     throw new KubeConvertError({
       code: "INPUT_CONFLICT",
@@ -73,14 +77,30 @@ export function loadExecutionJob(bundleDir: string): ExecutionJob {
 
 function baseExecutionSteps(): ExecutionStep[] {
   return [
-    { id: "prepare-green", title: "Prepare green namespace and baseline config", status: "pending" },
-    { id: "deploy-green", title: "Deploy generated manifests to green", status: "pending" },
-    { id: "validate-green", title: "Run health and dependency checks", status: "pending" },
+    {
+      id: "prepare-green",
+      title: "Prepare green namespace and baseline config",
+      status: "pending",
+    },
+    {
+      id: "deploy-green",
+      title: "Deploy generated manifests to green",
+      status: "pending",
+    },
+    {
+      id: "validate-green",
+      title: "Run health and dependency checks",
+      status: "pending",
+    },
     { id: "shift-traffic-5", title: "Shift 5% traffic", status: "pending" },
     { id: "shift-traffic-25", title: "Shift 25% traffic", status: "pending" },
     { id: "shift-traffic-50", title: "Shift 50% traffic", status: "pending" },
     { id: "shift-traffic-100", title: "Shift 100% traffic", status: "pending" },
-    { id: "stabilize", title: "Observe stabilization window", status: "pending" },
+    {
+      id: "stabilize",
+      title: "Observe stabilization window",
+      status: "pending",
+    },
   ];
 }
 
@@ -88,7 +108,8 @@ function defaultExportExecution(): ExportExecutionStatus {
   return {
     requested: false,
     executed: false,
-    message: "Planning-only mode. Export execution requires explicit policy enablement.",
+    message:
+      "Planning-only mode. Export execution requires explicit policy enablement.",
   };
 }
 
@@ -102,7 +123,10 @@ export function initExecutionWorkflow(input: {
   kubeNamespace?: string;
 }): ExecutionJob {
   ensureBundleDir(input.bundleDir);
-  const requiredApprovers = Math.max(EXECUTION_APPROVER_FLOOR, input.requiredApprovers ?? EXECUTION_APPROVER_FLOOR);
+  const requiredApprovers = Math.max(
+    EXECUTION_APPROVER_FLOOR,
+    input.requiredApprovers ?? EXECUTION_APPROVER_FLOOR,
+  );
   const job: ExecutionJob = {
     jobId: randomUUID(),
     migrationId: input.migrationId,
@@ -120,7 +144,9 @@ export function initExecutionWorkflow(input: {
     lastUpdatedAt: nowIso(),
     ...(input.kubeconfig !== undefined && { kubeconfig: input.kubeconfig }),
     ...(input.kubeContext !== undefined && { kubeContext: input.kubeContext }),
-    ...(input.kubeNamespace !== undefined && { kubeNamespace: input.kubeNamespace }),
+    ...(input.kubeNamespace !== undefined && {
+      kubeNamespace: input.kubeNamespace,
+    }),
   };
   saveExecutionJob(job);
   return job;
@@ -133,7 +159,11 @@ export function submitExecutionReview(input: {
   notes: string;
 }): ExecutionJob {
   const job = loadExecutionJob(input.bundleDir);
-  assertAllowedState(job, ["REVIEW_REQUIRED", "REVISION_REQUIRED"], "submit review");
+  assertAllowedState(
+    job,
+    ["REVIEW_REQUIRED", "REVISION_REQUIRED"],
+    "submit review",
+  );
 
   const feedback: ExecutionFeedback = {
     by: input.by,
@@ -155,7 +185,10 @@ export function submitExecutionReview(input: {
   return job;
 }
 
-export function registerExecutionApproval(input: { bundleDir: string; by: string }): ExecutionJob {
+export function registerExecutionApproval(input: {
+  bundleDir: string;
+  by: string;
+}): ExecutionJob {
   const job = loadExecutionJob(input.bundleDir);
   assertAllowedState(job, ["APPROVAL_PENDING"], "register approval");
 
@@ -174,7 +207,9 @@ function readReadinessScore(bundleDir: string): number | undefined {
   const filePath = join(bundleDir, "reports/readiness.json");
   if (!existsSync(filePath)) return undefined;
   try {
-    const payload = JSON.parse(readFileSync(filePath, "utf8")) as { score?: number };
+    const payload = JSON.parse(readFileSync(filePath, "utf8")) as {
+      score?: number;
+    };
     if (typeof payload.score === "number") return payload.score;
     return undefined;
   } catch {
@@ -214,15 +249,21 @@ export function runExecutionPreflight(input: {
         : "Readiness report missing. Run migration pipeline with decision reports first.",
   });
 
-  const reportsExists = existsSync(join(job.bundleDir, "reports/migration-summary.json"));
+  const reportsExists = existsSync(
+    join(job.bundleDir, "reports/migration-summary.json"),
+  );
   checks.push({
     id: "bundle-evidence",
     title: "Bundle evidence present",
     passed: reportsExists,
-    message: reportsExists ? "Migration summary report found." : "Missing reports/migration-summary.json.",
+    message: reportsExists
+      ? "Migration summary report found."
+      : "Missing reports/migration-summary.json.",
   });
 
-  const exportPolicyOk = input.requireExportExecution ? process.env.KUBECONVERT_ENABLE_EXPORT_EXECUTION === "true" : true;
+  const exportPolicyOk = input.requireExportExecution
+    ? process.env.KUBECONVERT_ENABLE_EXPORT_EXECUTION === "true"
+    : true;
   checks.push({
     id: "export-policy",
     title: "Export execution policy",
@@ -238,20 +279,27 @@ export function runExecutionPreflight(input: {
       id: "k8s-connectivity",
       title: "Kubernetes cluster validation",
       passed: true,
-      message: "Cluster validation skipped — no kubeconfig configured on execution job. Set kubeconfig when initializing the workflow to enable live cluster checks.",
+      message:
+        "Cluster validation skipped — no kubeconfig configured on execution job. Set kubeconfig when initializing the workflow to enable live cluster checks.",
     });
   } else {
-    const clusterChecksPath = join(job.bundleDir, "reports/cluster-preflight.json");
+    const clusterChecksPath = join(
+      job.bundleDir,
+      "reports/cluster-preflight.json",
+    );
     if (existsSync(clusterChecksPath)) {
       try {
-        const cached = JSON.parse(readFileSync(clusterChecksPath, "utf8")) as PreflightCheck[];
+        const cached = JSON.parse(
+          readFileSync(clusterChecksPath, "utf8"),
+        ) as PreflightCheck[];
         checks.push(...cached);
       } catch {
         checks.push({
           id: "k8s-cluster",
           title: "Kubernetes cluster validation",
           passed: false,
-          message: "Failed to read cached cluster preflight results from reports/cluster-preflight.json.",
+          message:
+            "Failed to read cached cluster preflight results from reports/cluster-preflight.json.",
         });
       }
     } else {
@@ -259,7 +307,8 @@ export function runExecutionPreflight(input: {
         id: "k8s-cluster",
         title: "Kubernetes cluster validation",
         passed: true,
-        message: "Kubeconfig is set. Run runClusterPreflightChecks() and write results to reports/cluster-preflight.json for live cluster validation.",
+        message:
+          "Kubeconfig is set. Run runClusterPreflightChecks() and write results to reports/cluster-preflight.json for live cluster validation.",
       });
     }
   }
@@ -287,7 +336,11 @@ export function startExecution(input: {
   pauseAfterStepId?: string;
 }): ExecutionJob {
   const job = loadExecutionJob(input.bundleDir);
-  assertAllowedState(job, ["EXECUTION_READY", "PAUSED_FOR_REVIEW"], "start execution");
+  assertAllowedState(
+    job,
+    ["EXECUTION_READY", "PAUSED_FOR_REVIEW"],
+    "start execution",
+  );
 
   job.state = "EXECUTING";
   for (const step of job.executionSteps) {
@@ -310,11 +363,16 @@ export function startExecution(input: {
   return job;
 }
 
-export function pauseExecution(input: { bundleDir: string; reason: string }): ExecutionJob {
+export function pauseExecution(input: {
+  bundleDir: string;
+  reason: string;
+}): ExecutionJob {
   const job = loadExecutionJob(input.bundleDir);
   assertAllowedState(job, ["EXECUTING"], "pause execution");
 
-  const runningStep = job.executionSteps.find((step) => step.status === "running");
+  const runningStep = job.executionSteps.find(
+    (step) => step.status === "running",
+  );
   if (runningStep) {
     runningStep.status = "paused";
     runningStep.details = input.reason.trim();
@@ -326,9 +384,16 @@ export function pauseExecution(input: { bundleDir: string; reason: string }): Ex
   return job;
 }
 
-export function triggerRollback(input: { bundleDir: string; reason: string }): ExecutionJob {
+export function triggerRollback(input: {
+  bundleDir: string;
+  reason: string;
+}): ExecutionJob {
   const job = loadExecutionJob(input.bundleDir);
-  assertAllowedState(job, ["EXECUTING", "PAUSED_FOR_REVIEW", "FAILED"], "trigger rollback");
+  assertAllowedState(
+    job,
+    ["EXECUTING", "PAUSED_FOR_REVIEW", "FAILED"],
+    "trigger rollback",
+  );
 
   job.state = "ROLLBACK_RUNNING";
   const rollbackStep: ExecutionStep = {

@@ -1,4 +1,8 @@
-import { KubeConfig, CoreV1Api as K8sCoreV1Api, StorageV1Api as K8sStorageV1Api } from "@kubernetes/client-node";
+import {
+  KubeConfig,
+  CoreV1Api as K8sCoreV1Api,
+  StorageV1Api as K8sStorageV1Api,
+} from "@kubernetes/client-node";
 import type { PreflightCheck } from "./types.js";
 
 export type ClusterPreflightInput = {
@@ -35,7 +39,9 @@ function items(response: unknown): unknown[] {
   return data?.items ?? [];
 }
 
-async function checkConnectivity(coreV1: ClusterCoreApi): Promise<PreflightCheck> {
+async function checkConnectivity(
+  coreV1: ClusterCoreApi,
+): Promise<PreflightCheck> {
   try {
     const nodes = items(await coreV1.listNode());
     return {
@@ -54,7 +60,10 @@ async function checkConnectivity(coreV1: ClusterCoreApi): Promise<PreflightCheck
   }
 }
 
-async function checkNamespace(coreV1: ClusterCoreApi, namespace: string): Promise<PreflightCheck> {
+async function checkNamespace(
+  coreV1: ClusterCoreApi,
+  namespace: string,
+): Promise<PreflightCheck> {
   try {
     await coreV1.readNamespace(namespace);
     return {
@@ -86,7 +95,7 @@ async function checkResourceQuota(
   coreV1: ClusterCoreApi,
   namespace: string,
   totalCpuMillicores: number,
-  totalMemoryMb: number
+  totalMemoryMb: number,
 ): Promise<PreflightCheck> {
   try {
     const quotas = items(await coreV1.listNamespacedResourceQuota(namespace));
@@ -114,9 +123,14 @@ async function checkResourceQuota(
   }
 }
 
-async function checkStorageClass(storageV1: ClusterStorageApi, requiredClass?: string): Promise<PreflightCheck> {
+async function checkStorageClass(
+  storageV1: ClusterStorageApi,
+  requiredClass?: string,
+): Promise<PreflightCheck> {
   try {
-    const classes = items(await storageV1.listStorageClass()) as Array<{ metadata?: { name?: string } }>;
+    const classes = items(await storageV1.listStorageClass()) as Array<{
+      metadata?: { name?: string };
+    }>;
     if (!requiredClass) {
       return {
         id: "k8s-storage-class",
@@ -144,13 +158,20 @@ async function checkStorageClass(storageV1: ClusterStorageApi, requiredClass?: s
   }
 }
 
-async function checkImagePullSecret(coreV1: ClusterCoreApi, namespace: string): Promise<PreflightCheck> {
+async function checkImagePullSecret(
+  coreV1: ClusterCoreApi,
+  namespace: string,
+): Promise<PreflightCheck> {
   try {
-    const secrets = items(await coreV1.listNamespacedSecret(namespace)) as Array<{
+    const secrets = items(
+      await coreV1.listNamespacedSecret(namespace),
+    ) as Array<{
       type?: string;
       metadata?: { name?: string };
     }>;
-    const pullSecrets = secrets.filter((s) => s?.type === "kubernetes.io/dockerconfigjson");
+    const pullSecrets = secrets.filter(
+      (s) => s?.type === "kubernetes.io/dockerconfigjson",
+    );
     if (pullSecrets.length > 0) {
       return {
         id: "k8s-image-pull-secret",
@@ -163,7 +184,8 @@ async function checkImagePullSecret(coreV1: ClusterCoreApi, namespace: string): 
       id: "k8s-image-pull-secret",
       title: "Image pull secret",
       passed: true,
-      message: "No pull secrets configured. Required only for private registries.",
+      message:
+        "No pull secrets configured. Required only for private registries.",
     };
   } catch (error) {
     return {
@@ -178,11 +200,36 @@ async function checkImagePullSecret(coreV1: ClusterCoreApi, namespace: string): 
 function buildLoadFailedChecks(reason: string): PreflightCheck[] {
   const msg = `Kubeconfig load failed: ${reason}`;
   return [
-    { id: "k8s-connectivity", title: "Kubernetes API connectivity", passed: false, message: msg },
-    { id: "k8s-namespace", title: "Target namespace", passed: false, message: "Skipped (kubeconfig unavailable)." },
-    { id: "k8s-resource-quota", title: "Cluster resource capacity", passed: false, message: "Skipped (kubeconfig unavailable)." },
-    { id: "k8s-storage-class", title: "Storage class availability", passed: false, message: "Skipped (kubeconfig unavailable)." },
-    { id: "k8s-image-pull-secret", title: "Image pull secret", passed: false, message: "Skipped (kubeconfig unavailable)." },
+    {
+      id: "k8s-connectivity",
+      title: "Kubernetes API connectivity",
+      passed: false,
+      message: msg,
+    },
+    {
+      id: "k8s-namespace",
+      title: "Target namespace",
+      passed: false,
+      message: "Skipped (kubeconfig unavailable).",
+    },
+    {
+      id: "k8s-resource-quota",
+      title: "Cluster resource capacity",
+      passed: false,
+      message: "Skipped (kubeconfig unavailable).",
+    },
+    {
+      id: "k8s-storage-class",
+      title: "Storage class availability",
+      passed: false,
+      message: "Skipped (kubeconfig unavailable).",
+    },
+    {
+      id: "k8s-image-pull-secret",
+      title: "Image pull secret",
+      passed: false,
+      message: "Skipped (kubeconfig unavailable).",
+    },
   ];
 }
 
@@ -193,12 +240,17 @@ function buildLoadFailedChecks(reason: string): PreflightCheck[] {
 export async function runChecksWithClients(
   coreV1: ClusterCoreApi,
   storageV1: ClusterStorageApi,
-  input: Omit<ClusterPreflightInput, "kubeconfig">
+  input: Omit<ClusterPreflightInput, "kubeconfig">,
 ): Promise<PreflightCheck[]> {
   return Promise.all([
     checkConnectivity(coreV1),
     checkNamespace(coreV1, input.namespace),
-    checkResourceQuota(coreV1, input.namespace, input.totalCpuMillicores ?? 500, input.totalMemoryMb ?? 512),
+    checkResourceQuota(
+      coreV1,
+      input.namespace,
+      input.totalCpuMillicores ?? 500,
+      input.totalMemoryMb ?? 512,
+    ),
     checkStorageClass(storageV1, input.requiredStorageClass),
     checkImagePullSecret(coreV1, input.namespace),
   ]);
@@ -208,7 +260,9 @@ export async function runChecksWithClients(
  * Run 5 real Kubernetes cluster preflight checks using @kubernetes/client-node.
  * Gracefully returns failed checks on any connection or auth error.
  */
-export async function runClusterPreflightChecks(input: ClusterPreflightInput): Promise<PreflightCheck[]> {
+export async function runClusterPreflightChecks(
+  input: ClusterPreflightInput,
+): Promise<PreflightCheck[]> {
   try {
     const kc = new KubeConfig();
     const trimmed = input.kubeconfig.trim();
@@ -221,7 +275,9 @@ export async function runClusterPreflightChecks(input: ClusterPreflightInput): P
       kc.setCurrentContext(input.kubeContext);
     }
     const coreV1 = kc.makeApiClient(K8sCoreV1Api) as unknown as ClusterCoreApi;
-    const storageV1 = kc.makeApiClient(K8sStorageV1Api) as unknown as ClusterStorageApi;
+    const storageV1 = kc.makeApiClient(
+      K8sStorageV1Api,
+    ) as unknown as ClusterStorageApi;
     return runChecksWithClients(coreV1, storageV1, input);
   } catch (error) {
     return buildLoadFailedChecks(String(error).split("\n")[0]);

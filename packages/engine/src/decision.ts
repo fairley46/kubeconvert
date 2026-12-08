@@ -55,43 +55,56 @@ const STRATEGY_OPTIONS: StrategyOption[] = [
   {
     strategy: "minimal-change",
     title: "Minimal Change",
-    expectation: "Fastest path with least refactor. Keeps architecture close to current behavior.",
+    expectation:
+      "Fastest path with least refactor. Keeps architecture close to current behavior.",
     riskLevel: "low",
     speedLevel: "fast",
   },
   {
     strategy: "balanced",
     title: "Balanced",
-    expectation: "Pragmatic modernization. Improves cloud-native patterns while controlling migration risk.",
+    expectation:
+      "Pragmatic modernization. Improves cloud-native patterns while controlling migration risk.",
     riskLevel: "medium",
     speedLevel: "medium",
   },
   {
     strategy: "aggressive-modernization",
     title: "Aggressive Modernization",
-    expectation: "Largest architecture change and optimization potential. Highest effort and program risk.",
+    expectation:
+      "Largest architecture change and optimization potential. Highest effort and program risk.",
     riskLevel: "high",
     speedLevel: "slow",
   },
 ];
 
-function countFindings(validation: ValidationResult): { high: number; medium: number; low: number } {
+function countFindings(validation: ValidationResult): {
+  high: number;
+  medium: number;
+  low: number;
+} {
   return {
     high: validation.findings.filter((item) => item.severity === "high").length,
-    medium: validation.findings.filter((item) => item.severity === "medium").length,
+    medium: validation.findings.filter((item) => item.severity === "medium")
+      .length,
     low: validation.findings.filter((item) => item.severity === "low").length,
   };
 }
 
-function avgRecommendationConfidence(decomposition: DecompositionResult): number {
+function avgRecommendationConfidence(
+  decomposition: DecompositionResult,
+): number {
   if (decomposition.recommendations.length === 0) return 0.55;
-  const sum = decomposition.recommendations.reduce((total, item) => total + item.confidence, 0);
+  const sum = decomposition.recommendations.reduce(
+    (total, item) => total + item.confidence,
+    0,
+  );
   return Number((sum / decomposition.recommendations.length).toFixed(2));
 }
 
 export function buildStrategyOptionsReport(
   decomposition: DecompositionResult,
-  validation: ValidationResult
+  validation: ValidationResult,
 ): StrategyOptionsReport {
   const findingCounts = countFindings(validation);
 
@@ -99,33 +112,43 @@ export function buildStrategyOptionsReport(
     return {
       options: STRATEGY_OPTIONS,
       recommended: "minimal-change",
-      rationale: "Blockers/high-risk findings detected. Start with the lowest-risk migration path.",
+      rationale:
+        "Blockers/high-risk findings detected. Start with the lowest-risk migration path.",
     };
   }
 
-  const statefulCount = decomposition.recommendations.filter((item) => item.kind === "StatefulSet").length;
+  const statefulCount = decomposition.recommendations.filter(
+    (item) => item.kind === "StatefulSet",
+  ).length;
   if (statefulCount >= 2) {
     return {
       options: STRATEGY_OPTIONS,
       recommended: "balanced",
-      rationale: "Multiple stateful components suggest a controlled modernization path.",
+      rationale:
+        "Multiple stateful components suggest a controlled modernization path.",
     };
   }
 
   return {
     options: STRATEGY_OPTIONS,
     recommended: "aggressive-modernization",
-    rationale: "Low blocker profile and simpler topology can support deeper modernization changes.",
+    rationale:
+      "Low blocker profile and simpler topology can support deeper modernization changes.",
   };
 }
 
-function collectUnknowns(intake?: BusinessIntake, workspace?: ApplicationWorkspace): string[] {
+function collectUnknowns(
+  intake?: BusinessIntake,
+  workspace?: ApplicationWorkspace,
+): string[] {
   const unknowns: string[] = [];
   if (!intake) {
     unknowns.push("Business intake not provided.");
   } else {
-    if (intake.approvalContacts.length === 0) unknowns.push("Approval contacts are missing.");
-    if (intake.complianceNeeds.length === 0) unknowns.push("Compliance requirements were not specified.");
+    if (intake.approvalContacts.length === 0)
+      unknowns.push("Approval contacts are missing.");
+    if (intake.complianceNeeds.length === 0)
+      unknowns.push("Compliance requirements were not specified.");
   }
 
   if (!workspace) {
@@ -149,16 +172,27 @@ export function buildReadinessAssessment(input: {
   const avgConfidence = avgRecommendationConfidence(decomposition);
 
   const blockerPenalty = Math.min(60, decomposition.blockers.length * 25);
-  const findingPenalty = Math.min(40, findingCounts.high * 15 + findingCounts.medium * 7 + findingCounts.low * 3);
+  const findingPenalty = Math.min(
+    40,
+    findingCounts.high * 15 + findingCounts.medium * 7 + findingCounts.low * 3,
+  );
   const confidencePenalty = Math.max(0, Math.round((1 - avgConfidence) * 30));
   const unknownPenalty = Math.min(20, unknowns.length * 5);
 
-  const raw = 100 - blockerPenalty - findingPenalty - confidencePenalty - unknownPenalty;
+  const raw =
+    100 - blockerPenalty - findingPenalty - confidencePenalty - unknownPenalty;
   const score = Math.max(0, Math.min(100, raw));
   const confidence = Number(
-    Math.max(0.55, Math.min(0.99, 0.95 - decomposition.blockers.length * 0.08 - unknowns.length * 0.04)).toFixed(2)
+    Math.max(
+      0.55,
+      Math.min(
+        0.99,
+        0.95 - decomposition.blockers.length * 0.08 - unknowns.length * 0.04,
+      ),
+    ).toFixed(2),
   );
-  const status = score >= 80 ? "READY" : score >= 60 ? "CONDITIONAL" : "NOT_READY";
+  const status =
+    score >= 80 ? "READY" : score >= 60 ? "CONDITIONAL" : "NOT_READY";
 
   const mermaid = [
     "flowchart LR",
@@ -208,14 +242,30 @@ export function buildRoiEstimate(input: {
   const { strategy, processCount, intake } = input;
   const vmBaseMonthlyUsd = Math.max(300, processCount * 120);
   const vmSustainmentMonthlyUsd = Math.max(150, processCount * 45);
-  const vmSecurityOverheadMonthlyUsd = intake?.criticality === "high" ? 250 : intake?.criticality === "medium" ? 180 : 120;
+  const vmSecurityOverheadMonthlyUsd =
+    intake?.criticality === "high"
+      ? 250
+      : intake?.criticality === "medium"
+        ? 180
+        : 120;
   const k8sOpsMonthlyUsd = Math.max(120, processCount * 30);
 
-  const currentMonthlyUsd = vmBaseMonthlyUsd + vmSustainmentMonthlyUsd + vmSecurityOverheadMonthlyUsd;
-  const projectedMonthlyUsd = Math.round(vmBaseMonthlyUsd * strategySavingsFactor(strategy) + k8sOpsMonthlyUsd);
-  const monthlySavingsUsd = Math.max(0, currentMonthlyUsd - projectedMonthlyUsd);
-  const oneTimeMigrationUsd = Math.round((8_000 + processCount * 700) * strategyCostMultiplier(strategy));
-  const paybackMonths = monthlySavingsUsd > 0 ? Number((oneTimeMigrationUsd / monthlySavingsUsd).toFixed(1)) : null;
+  const currentMonthlyUsd =
+    vmBaseMonthlyUsd + vmSustainmentMonthlyUsd + vmSecurityOverheadMonthlyUsd;
+  const projectedMonthlyUsd = Math.round(
+    vmBaseMonthlyUsd * strategySavingsFactor(strategy) + k8sOpsMonthlyUsd,
+  );
+  const monthlySavingsUsd = Math.max(
+    0,
+    currentMonthlyUsd - projectedMonthlyUsd,
+  );
+  const oneTimeMigrationUsd = Math.round(
+    (8_000 + processCount * 700) * strategyCostMultiplier(strategy),
+  );
+  const paybackMonths =
+    monthlySavingsUsd > 0
+      ? Number((oneTimeMigrationUsd / monthlySavingsUsd).toFixed(1))
+      : null;
 
   return {
     assumptions: {
@@ -238,7 +288,9 @@ export function buildRoiEstimate(input: {
   };
 }
 
-export function renderStrategyOptionsMarkdown(report: StrategyOptionsReport): string {
+export function renderStrategyOptionsMarkdown(
+  report: StrategyOptionsReport,
+): string {
   const lines = ["# Migration Strategy Options", ""];
   for (const option of report.options) {
     lines.push(`## ${option.title}`);
@@ -254,7 +306,9 @@ export function renderStrategyOptionsMarkdown(report: StrategyOptionsReport): st
   return `${lines.join("\n")}\n`;
 }
 
-export function renderReadinessMarkdown(assessment: ReadinessAssessment): string {
+export function renderReadinessMarkdown(
+  assessment: ReadinessAssessment,
+): string {
   return `# Readiness Assessment
 
 - Score: ${assessment.score}

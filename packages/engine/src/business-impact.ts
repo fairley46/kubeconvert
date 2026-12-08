@@ -1,7 +1,13 @@
-import type { ApplicationWorkspace, BusinessIntake, DecompositionResult, ValidationResult } from "./types.js";
+import type {
+  ApplicationWorkspace,
+  BusinessIntake,
+  DecompositionResult,
+  ValidationResult,
+} from "./types.js";
 
 export type ImpactSeverity = "low" | "medium" | "high";
-export type ImpactCategory = "customer-risk" | "outage-risk" | "security-risk" | "operating-effort";
+export type ImpactCategory =
+  "customer-risk" | "outage-risk" | "security-risk" | "operating-effort";
 
 export type ImpactAssessment = {
   category: ImpactCategory;
@@ -21,7 +27,9 @@ function hasHighFindings(validation: ValidationResult): boolean {
 }
 
 function statefulCount(decomposition: DecompositionResult): number {
-  return decomposition.recommendations.filter((item) => item.kind === "StatefulSet").length;
+  return decomposition.recommendations.filter(
+    (item) => item.kind === "StatefulSet",
+  ).length;
 }
 
 function severityRank(severity: ImpactSeverity): number {
@@ -37,7 +45,13 @@ export function buildBusinessImpactReport(input: {
   workspace?: ApplicationWorkspace;
   readinessUnknowns?: string[];
 }): BusinessImpactReport {
-  const { decomposition, validation, intake, workspace, readinessUnknowns = [] } = input;
+  const {
+    decomposition,
+    validation,
+    intake,
+    workspace,
+    readinessUnknowns = [],
+  } = input;
   const highFindings = hasHighFindings(validation);
   const blockers = decomposition.blockers.length;
   const stateful = statefulCount(decomposition);
@@ -48,7 +62,11 @@ export function buildBusinessImpactReport(input: {
   const unknowns = readinessUnknowns.length;
 
   const customerRiskSeverity: ImpactSeverity =
-    criticality === "high" && (blockers > 0 || highFindings) ? "high" : blockers > 0 || highFindings ? "medium" : "low";
+    criticality === "high" && (blockers > 0 || highFindings)
+      ? "high"
+      : blockers > 0 || highFindings
+        ? "medium"
+        : "low";
   const outageRiskSeverity: ImpactSeverity =
     downtimeTolerance === "none" && (stateful > 0 || blockers > 0)
       ? "high"
@@ -56,9 +74,17 @@ export function buildBusinessImpactReport(input: {
         ? "medium"
         : "low";
   const securityRiskSeverity: ImpactSeverity =
-    complianceCount > 0 && highFindings ? "high" : complianceCount > 0 || highFindings ? "medium" : "low";
+    complianceCount > 0 && highFindings
+      ? "high"
+      : complianceCount > 0 || highFindings
+        ? "medium"
+        : "low";
   const operatingEffortSeverity: ImpactSeverity =
-    recommendationCount >= 8 || unknowns >= 4 ? "high" : recommendationCount >= 4 || unknowns >= 2 ? "medium" : "low";
+    recommendationCount >= 8 || unknowns >= 4
+      ? "high"
+      : recommendationCount >= 4 || unknowns >= 2
+        ? "medium"
+        : "low";
 
   const assessments: ImpactAssessment[] = [
     {
@@ -123,7 +149,10 @@ export function buildBusinessImpactReport(input: {
   ];
 
   const topRisks = [...assessments]
-    .sort((left, right) => severityRank(right.severity) - severityRank(left.severity))
+    .sort(
+      (left, right) =>
+        severityRank(right.severity) - severityRank(left.severity),
+    )
     .slice(0, 3);
 
   const recommendedActions = [
@@ -143,7 +172,9 @@ export function buildBusinessImpactReport(input: {
   };
 }
 
-export function renderBusinessImpactMarkdown(report: BusinessImpactReport): string {
+export function renderBusinessImpactMarkdown(
+  report: BusinessImpactReport,
+): string {
   const lines: string[] = [];
   lines.push("# Business Impact");
   lines.push("");
