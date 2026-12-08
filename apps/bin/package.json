@@ -9,7 +9,7 @@
   "main": "dist/kubeconvert.js",
   "types": "dist/kubeconvert.d.ts",
   "scripts": {
-    "build": "tsc -b",
+    "build": "node ../../scripts/tsc-build.mjs",
     "run": "npm run build && node dist/kubeconvert.js",
     "mcp": "npm run build && node dist/kubeconvert.js mcp",
     "doctor": "npm run build && node dist/kubeconvert.js doctor",

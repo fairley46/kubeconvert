@@ -1,2 +1,4 @@
 Before opening a PR, run `npm run verify` and paste the command, the last 20 lines of output and the exit code under a `## Verify` heading in the PR body. Fix the cause of any failure; never skip, weaken or delete a check to get green.
 When a review or a person corrects you, add a check (lint rule, test or type) in the same PR when a tool can decide it, and write prose only when no tool can.
+
+`npm run verify` runs ESLint, Prettier, TypeScript `noUnusedLocals` and `noUnusedParameters`, a report-only knip pass, and the 99% line coverage gate. ESLint uses typescript-eslint recommended rules, requires a description on lint and `@ts-` suppressions, and rejects imports from `apps/*` inside `packages/engine` plus imports between `apps/cli` and `apps/mcp`. Files that already violate a check are listed with a reason in `baseline/lint.json`. That list only shrinks: fix the file and delete the entry.
