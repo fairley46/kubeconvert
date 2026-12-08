@@ -113,3 +113,109 @@ test("a full clone that already has origin/main does not fetch or become shallow
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a stale origin/main without the file is fetched before the shrink check is skipped", () => {
+  const remote = mkdtempSync(
+    path.join(tmpdir(), "kubeconvert-baseline-remote-"),
+  );
+  const dir = mkdtempSync(path.join(tmpdir(), "kubeconvert-baseline-"));
+  const run = (args) =>
+    spawnSync("git", args, {
+      cwd: dir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  try {
+    assert.equal(run(["init", "--bare", remote]).status, 0);
+    assert.equal(run(["init", "-b", "main"]).status, 0);
+    assert.equal(
+      run(["config", "user.email", "baseline-test@example.com"]).status,
+      0,
+    );
+    assert.equal(run(["config", "user.name", "baseline-test"]).status, 0);
+    const empty = run(["commit", "--allow-empty", "-m", "empty"]);
+    assert.equal(empty.status, 0, empty.stderr);
+    const emptySha = run(["rev-parse", "HEAD"]).stdout.trim();
+    mkdirSync(path.join(dir, "baseline"));
+    writeFileSync(
+      path.join(dir, "baseline", "lint.json"),
+      `${JSON.stringify({ eslint: {}, prettier: {}, unused: {} }, null, 2)}\n`,
+    );
+    assert.equal(run(["add", "baseline/lint.json"]).status, 0);
+    const committed = run(["commit", "-m", "add baseline"]);
+    assert.equal(committed.status, 0, committed.stderr);
+    assert.equal(run(["remote", "add", "origin", remote]).status, 0);
+    const pushed = run(["push", "origin", "HEAD:refs/heads/main"]);
+    assert.equal(pushed.status, 0, pushed.stderr);
+    assert.equal(
+      run(["update-ref", "refs/remotes/origin/main", emptySha]).status,
+      0,
+    );
+    assert.equal(
+      run(["rev-parse", "--is-shallow-repository"]).stdout.trim(),
+      "false",
+    );
+
+    /** @type {string[][]} */
+    const calls = [];
+    const baseline = ancestorBaseline({
+      root: dir,
+      runGit(args) {
+        calls.push(args);
+        return run(args);
+      },
+    });
+
+    assert.deepEqual(
+      calls.filter((args) => args[0] === "fetch"),
+      [["fetch", "origin", "main"]],
+    );
+    assert.deepEqual(baseline, { eslint: {}, prettier: {}, unused: {} });
+    assert.equal(
+      run(["rev-parse", "--is-shallow-repository"]).stdout.trim(),
+      "false",
+    );
+  } finally {
+    rmSync(remote, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a stale origin/main whose fetch fails does not skip the shrink check", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "kubeconvert-baseline-"));
+  const run = (args) =>
+    spawnSync("git", args, {
+      cwd: dir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  try {
+    assert.equal(run(["init", "-b", "main"]).status, 0);
+    assert.equal(
+      run(["config", "user.email", "baseline-test@example.com"]).status,
+      0,
+    );
+    assert.equal(run(["config", "user.name", "baseline-test"]).status, 0);
+    const empty = run(["commit", "--allow-empty", "-m", "empty"]);
+    assert.equal(empty.status, 0, empty.stderr);
+    assert.equal(
+      run(["update-ref", "refs/remotes/origin/main", "HEAD"]).status,
+      0,
+    );
+    assert.equal(
+      run(["remote", "add", "origin", path.join(dir, "not-a-repo")]).status,
+      0,
+    );
+
+    assert.throws(
+      () => ancestorBaseline({ root: dir }),
+      /Could not fetch origin\/main/,
+    );
+    assert.equal(
+      run(["rev-parse", "--is-shallow-repository"]).stdout.trim(),
+      "false",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

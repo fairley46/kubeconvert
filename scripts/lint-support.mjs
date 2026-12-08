@@ -166,19 +166,35 @@ export function classifyAncestorResult(input) {
 }
 
 /**
- * Baseline on origin/main. Null only when that commit is known not to have the file yet.
- * Fetch only when the local origin/main ref is missing. A depth-limited fetch
- * writes a repository-wide shallow boundary, so pass --depth=1 only when this
- * clone is already shallow.
+ * @param {string} stderr
+ */
+function baselineMissing(stderr) {
+  return (
+    /baseline\/lint\.json/.test(stderr) &&
+    (/does not exist in 'origin\/main'/.test(stderr) ||
+      /exists on disk, but not in 'origin\/main'/.test(stderr))
+  );
+}
+
+/**
+ * Baseline on origin/main. Null only after a successful fetch shows that commit
+ * has no baseline yet. A local origin/main without the file is refreshed first,
+ * so a stale ref cannot skip the shrink check. Fetch when that ref is missing
+ * or has no baseline/lint.json. A depth-limited fetch writes a repository-wide
+ * shallow boundary, so pass --depth=1 only when this clone is already shallow.
  * @param {{ root?: string, runGit?: (args: string[]) => { status: number | null, stdout?: string, stderr?: string } }} [options]
  * @returns {ReturnType<typeof validateBaseline> | null}
  */
 export function ancestorBaseline(options = {}) {
   const root = options.root ?? repoRoot;
   const runGit = options.runGit ?? ((args) => git(root, args));
-  const resolved = runGit(["rev-parse", "--verify", "--quiet", "origin/main"]);
-  let fetchOk = true;
-  if (resolved.status !== 0) {
+  const hasRef = () =>
+    runGit(["rev-parse", "--verify", "--quiet", "origin/main"]).status === 0;
+  let didFetch = false;
+  let fetchOk = false;
+  const refresh = () => {
+    if (didFetch) return;
+    didFetch = true;
     const shallow = runGit(["rev-parse", "--is-shallow-repository"]);
     const isShallow = (shallow.stdout ?? "").trim() === "true";
     const fetched = runGit(
@@ -187,12 +203,16 @@ export function ancestorBaseline(options = {}) {
         : ["fetch", "origin", "main"],
     );
     fetchOk = fetched.status === 0;
+  };
+
+  if (!hasRef()) refresh();
+  let shown = runGit(["show", "origin/main:baseline/lint.json"]);
+  if ((shown.status ?? 1) !== 0 && baselineMissing(shown.stderr ?? "")) {
+    refresh();
+    if (fetchOk) shown = runGit(["show", "origin/main:baseline/lint.json"]);
   }
-  const hasMain =
-    runGit(["rev-parse", "--verify", "--quiet", "origin/main"]).status === 0;
-  const shown = runGit(["show", "origin/main:baseline/lint.json"]);
   const classified = classifyAncestorResult({
-    hasMain,
+    hasMain: hasRef(),
     fetchOk,
     showStatus: shown.status ?? 1,
     stderr: shown.stderr ?? "",
