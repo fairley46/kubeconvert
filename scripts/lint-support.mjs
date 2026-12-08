@@ -123,28 +123,66 @@ export function loadBaseline() {
 }
 
 /**
- * Baseline files that exist on origin/main. Null when this list is being introduced.
+ * @param {string[]} args
+ */
+function git(args) {
+  return spawnSync("git", args, {
+    cwd: repoRoot,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+/**
+ * Decide whether origin/main has a baseline. A failed fetch must not look like
+ * "there is no baseline yet", or new entries would pass verify.
+ * @param {{ hasMain: boolean, fetchOk: boolean, showStatus: number, stderr: string, stdout: string }} input
+ * @returns {{ baseline: string | null } | { error: string }}
+ */
+export function classifyAncestorResult(input) {
+  if (!input.hasMain) {
+    return {
+      error:
+        "origin/main is not available, so verify cannot prove baseline/lint.json only shrinks. Fetch origin main and rerun verify.",
+    };
+  }
+  if (input.showStatus === 0) return { baseline: input.stdout };
+  const missing =
+    /baseline\/lint\.json/.test(input.stderr) &&
+    (/does not exist in 'origin\/main'/.test(input.stderr) ||
+      /exists on disk, but not in 'origin\/main'/.test(input.stderr));
+  if (missing && input.fetchOk) return { baseline: null };
+  if (missing) {
+    return {
+      error:
+        "Could not fetch origin/main, and baseline/lint.json is not in the local origin/main. Verify cannot prove the baseline only shrinks. Fetch origin main and rerun verify.",
+    };
+  }
+  const detail = input.stderr.trim();
+  return {
+    error: `Could not read origin/main:baseline/lint.json, so verify cannot prove the baseline only shrinks.${detail ? ` ${detail}` : ""}`,
+  };
+}
+
+/**
+ * Baseline on origin/main. Null only when that commit is known not to have the file yet.
  * @returns {ReturnType<typeof validateBaseline> | null}
  */
 export function ancestorBaseline() {
-  const spec = "origin/main:baseline/lint.json";
-  const show = () =>
-    spawnSync("git", ["show", spec], {
-      cwd: repoRoot,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-  let result = show();
-  if (result.status !== 0) {
-    spawnSync("git", ["fetch", "--depth=1", "origin", "main"], {
-      cwd: repoRoot,
-      encoding: "utf8",
-      stdio: "ignore",
-    });
-    result = show();
-  }
-  if (result.status !== 0) return null;
-  return validateBaseline(JSON.parse(result.stdout));
+  const fetched = git(["fetch", "--depth=1", "origin", "main"]);
+  const hasMain =
+    git(["rev-parse", "--verify", "--quiet", "origin/main"]).status === 0;
+  const shown = git(["show", "origin/main:baseline/lint.json"]);
+  const classified = classifyAncestorResult({
+    hasMain,
+    fetchOk: fetched.status === 0,
+    showStatus: shown.status ?? 1,
+    stderr: shown.stderr ?? "",
+    stdout: shown.stdout ?? "",
+  });
+  if ("error" in classified) throw new Error(classified.error);
+  if (classified.baseline === null) return null;
+  return validateBaseline(JSON.parse(classified.baseline));
 }
 
 /**

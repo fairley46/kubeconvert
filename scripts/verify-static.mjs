@@ -287,7 +287,15 @@ try {
   process.exit(1);
 }
 
-const growth = baselineGrowth(baseline, ancestorBaseline());
+let ancestor;
+try {
+  ancestor = ancestorBaseline();
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+}
+
+const growth = baselineGrowth(baseline, ancestor);
 const eslintProblems = await checkEslint(baseline);
 const prettierProblems = await checkPrettier(baseline);
 const unusedProblems = checkUnused(baseline);
