@@ -32,7 +32,11 @@ function rec(kind, confidence = 0.9) {
 test("buildStrategyOptionsReport recommends minimal-change for blockers/high findings", () => {
   const report = buildStrategyOptionsReport(
     { recommendations: [rec("Deployment")], blockers: ["x"] },
-    { findings: [{ severity: "high", message: "x" }], readyForHumanReview: false, requiresHumanSignoff: true }
+    {
+      findings: [{ severity: "high", message: "x" }],
+      readyForHumanReview: false,
+      requiresHumanSignoff: true,
+    },
   );
   assert.equal(report.recommended, "minimal-change");
   assert.ok(report.rationale.includes("Blockers"));
@@ -41,7 +45,7 @@ test("buildStrategyOptionsReport recommends minimal-change for blockers/high fin
 test("buildStrategyOptionsReport recommends balanced for multi-stateful", () => {
   const report = buildStrategyOptionsReport(
     { recommendations: [rec("StatefulSet"), rec("StatefulSet")], blockers: [] },
-    { findings: [], readyForHumanReview: true, requiresHumanSignoff: true }
+    { findings: [], readyForHumanReview: true, requiresHumanSignoff: true },
   );
   assert.equal(report.recommended, "balanced");
 });
@@ -49,14 +53,17 @@ test("buildStrategyOptionsReport recommends balanced for multi-stateful", () => 
 test("buildStrategyOptionsReport recommends aggressive for low blocker profile", () => {
   const report = buildStrategyOptionsReport(
     { recommendations: [rec("Deployment")], blockers: [] },
-    { findings: [], readyForHumanReview: true, requiresHumanSignoff: true }
+    { findings: [], readyForHumanReview: true, requiresHumanSignoff: true },
   );
   assert.equal(report.recommended, "aggressive-modernization");
 });
 
 test("buildReadinessAssessment computes score/status/confidence and graph", () => {
   const readiness = buildReadinessAssessment({
-    decomposition: { recommendations: [rec("Deployment", 0.8)], blockers: ["x"] },
+    decomposition: {
+      recommendations: [rec("Deployment", 0.8)],
+      blockers: ["x"],
+    },
     validation: {
       findings: [
         { severity: "high", message: "h" },
@@ -91,10 +98,16 @@ test("buildReadinessAssessment computes score/status/confidence and graph", () =
 test("buildReadinessAssessment handles missing intake/workspace and no recommendations", () => {
   const readiness = buildReadinessAssessment({
     decomposition: { recommendations: [], blockers: [] },
-    validation: { findings: [], readyForHumanReview: true, requiresHumanSignoff: true },
+    validation: {
+      findings: [],
+      readyForHumanReview: true,
+      requiresHumanSignoff: true,
+    },
   });
   assert.equal(readiness.status, "CONDITIONAL");
-  assert.ok(readiness.unknowns.some((item) => item.includes("Business intake")));
+  assert.ok(
+    readiness.unknowns.some((item) => item.includes("Business intake")),
+  );
 });
 
 test("buildRoiEstimate covers strategy branches and criticality tiers", () => {
@@ -138,8 +151,14 @@ test("buildRoiEstimate covers strategy branches and criticality tiers", () => {
     },
   });
 
-  assert.ok(minimal.projections.oneTimeMigrationUsd < aggressive.projections.oneTimeMigrationUsd);
-  assert.ok(minimal.assumptions.vmSecurityOverheadMonthlyUsd < aggressive.assumptions.vmSecurityOverheadMonthlyUsd);
+  assert.ok(
+    minimal.projections.oneTimeMigrationUsd <
+      aggressive.projections.oneTimeMigrationUsd,
+  );
+  assert.ok(
+    minimal.assumptions.vmSecurityOverheadMonthlyUsd <
+      aggressive.assumptions.vmSecurityOverheadMonthlyUsd,
+  );
   assert.ok(balanced.notes.length > 0);
 });
 
@@ -157,17 +176,24 @@ test("buildRoiEstimate handles no-payback branch", () => {
       approvalContacts: [],
     },
   });
-  assert.ok(roi.projections.paybackMonths === null || roi.projections.paybackMonths >= 0);
+  assert.ok(
+    roi.projections.paybackMonths === null ||
+      roi.projections.paybackMonths >= 0,
+  );
 });
 
 test("markdown renderers produce expected sections", () => {
   const options = buildStrategyOptionsReport(
     { recommendations: [rec("Deployment")], blockers: [] },
-    { findings: [], readyForHumanReview: true, requiresHumanSignoff: true }
+    { findings: [], readyForHumanReview: true, requiresHumanSignoff: true },
   );
   const readiness = buildReadinessAssessment({
     decomposition: { recommendations: [rec("Deployment")], blockers: [] },
-    validation: { findings: [], readyForHumanReview: true, requiresHumanSignoff: true },
+    validation: {
+      findings: [],
+      readyForHumanReview: true,
+      requiresHumanSignoff: true,
+    },
     intake: {
       applicationName: "A",
       businessOwner: "B",
@@ -197,7 +223,13 @@ test("markdown renderers produce expected sections", () => {
     },
   });
 
-  assert.ok(renderStrategyOptionsMarkdown(options).includes("Migration Strategy Options"));
-  assert.ok(renderReadinessMarkdown(readiness).includes("Readiness Assessment"));
+  assert.ok(
+    renderStrategyOptionsMarkdown(options).includes(
+      "Migration Strategy Options",
+    ),
+  );
+  assert.ok(
+    renderReadinessMarkdown(readiness).includes("Readiness Assessment"),
+  );
   assert.ok(renderRoiMarkdown(roi).includes("ROI Estimate"));
 });

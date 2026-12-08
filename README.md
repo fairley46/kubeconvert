@@ -47,8 +47,6 @@ npm run build
 npm run test
 ```
 
-
-
 Generate a full migration package from the committed billing fixture:
 
 ```bash
@@ -81,19 +79,19 @@ and [GitHub Releases](https://github.com/fairley46/kubeconvert/releases).
 
 ## What you get
 
-| Artifact | Description |
-|---|---|
-| `Dockerfile` per workload | Minimal, layered, ready to build |
-| `helm/` chart | Values, templates, secrets scaffold |
-| `terraform/` scaffold | Namespace, RBAC, storage provisioning |
-| `reports/migration-summary.md` | Plain-language overview |
-| `reports/executive-summary.md` | Decision-ready brief for app owners |
-| `reports/readiness.{json,md}` | Readiness score, blockers, confidence |
+| Artifact                            | Description                                |
+| ----------------------------------- | ------------------------------------------ |
+| `Dockerfile` per workload           | Minimal, layered, ready to build           |
+| `helm/` chart                       | Values, templates, secrets scaffold        |
+| `terraform/` scaffold               | Namespace, RBAC, storage provisioning      |
+| `reports/migration-summary.md`      | Plain-language overview                    |
+| `reports/executive-summary.md`      | Decision-ready brief for app owners        |
+| `reports/readiness.{json,md}`       | Readiness score, blockers, confidence      |
 | `reports/business-impact.{json,md}` | Customer, security, and effort translation |
-| `reports/cutover-plan.{json,md}` | Blue/green stages and rollback triggers |
-| `reports/secrets-management.md` | Detected secrets and injection guide |
-| `reports/roi-estimate.{json,md}` | Cost and sustainment ROI model |
-| `reports/application-map-*.md` | Current and future architecture maps |
+| `reports/cutover-plan.{json,md}`    | Blue/green stages and rollback triggers    |
+| `reports/secrets-management.md`     | Detected secrets and injection guide       |
+| `reports/roi-estimate.{json,md}`    | Cost and sustainment ROI model             |
+| `reports/application-map-*.md`      | Current and future architecture maps       |
 
 ---
 
@@ -146,6 +144,7 @@ Roadmap: [Backlog](docs/kubeconvert/product/BACKLOG.md).
 ## Documentation
 
 **Engineers**
+
 - [Quickstart](docs/kubeconvert/engineering/QUICKSTART.md)
 - [On-Box Quickstart](docs/kubeconvert/engineering/ON_BOX_QUICKSTART.md)
 - [Engineer Onboarding](docs/kubeconvert/engineering/ENGINEER_ONBOARDING.md)
@@ -153,11 +152,13 @@ Roadmap: [Backlog](docs/kubeconvert/product/BACKLOG.md).
 - [Demo Runbook](docs/kubeconvert/engineering/DEMO_RUNBOOK.md)
 
 **Stakeholders**
+
 - [Product Overview](docs/kubeconvert/product/PRODUCT_OVERVIEW.md)
 - [Pilot Execution Plan](docs/kubeconvert/product/PILOT_EXECUTION_PLAN.md)
 - [Backlog](docs/kubeconvert/product/BACKLOG.md)
 
 **Governance**
+
 - [Execution Workflow Spec](docs/kubeconvert/governance/EXECUTION_WORKFLOW_SPEC.md)
 - [Enterprise Readiness](docs/kubeconvert/governance/ENTERPRISE_READINESS.md)
 - [Security Review](docs/kubeconvert/governance/SECURITY_REVIEW.md)
@@ -170,4 +171,4 @@ MIT. See [LICENSE](LICENSE).
 
 ---
 
-*Interrogate. Explain. Accelerate.*
+_Interrogate. Explain. Accelerate._

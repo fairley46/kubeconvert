@@ -41,7 +41,12 @@ function rec({
 function buildDiscovery() {
   return {
     runtime: {
-      host: { hostname: "vm-a", os: "linux", distro: "Rocky 9", ip: "10.1.0.5" },
+      host: {
+        hostname: "vm-a",
+        os: "linux",
+        distro: "Rocky 9",
+        ip: "10.1.0.5",
+      },
       processes: [
         {
           pid: 101,
@@ -67,12 +72,32 @@ function buildDiscovery() {
         },
       ],
       connections: [
-        { processName: "api", toHost: "db.internal", toPort: 5432, protocol: "tcp" },
-        { processName: "api", toHost: "db.internal", toPort: 5432, protocol: "tcp" },
+        {
+          processName: "api",
+          toHost: "db.internal",
+          toPort: 5432,
+          protocol: "tcp",
+        },
+        {
+          processName: "api",
+          toHost: "db.internal",
+          toPort: 5432,
+          protocol: "tcp",
+        },
       ],
       scheduledJobs: [
-        { name: "worker-nightly", schedule: "0 2 * * *", command: "python worker", source: "cron" },
-        { name: "orphan-job", schedule: "5 2 * * *", command: "run something-else", source: "cron" },
+        {
+          name: "worker-nightly",
+          schedule: "0 2 * * *",
+          command: "python worker",
+          source: "cron",
+        },
+        {
+          name: "orphan-job",
+          schedule: "5 2 * * *",
+          command: "run something-else",
+          source: "cron",
+        },
       ],
       source: {
         repositoryPath: "/srv/app",
@@ -94,35 +119,87 @@ test("generateArtifacts includes stack-specific dockerfiles and terraform varian
   const discovery = buildDiscovery();
   const decomposition = {
     recommendations: [
-      rec({ id: "java", name: "java-api", kind: "Deployment", stack: "java-spring", ports: [8080] }),
-      rec({ id: "dotnet", name: "dotnet-api", kind: "StatefulSet", stack: "dotnet", ports: [5000] }),
-      rec({ id: "node", name: "node-api", kind: "Deployment", stack: "nodejs", ports: [3000] }),
-      rec({ id: "py", name: "python-job", kind: "CronJob", stack: "python", schedule: "0 * * * *" }),
+      rec({
+        id: "java",
+        name: "java-api",
+        kind: "Deployment",
+        stack: "java-spring",
+        ports: [8080],
+      }),
+      rec({
+        id: "dotnet",
+        name: "dotnet-api",
+        kind: "StatefulSet",
+        stack: "dotnet",
+        ports: [5000],
+      }),
+      rec({
+        id: "node",
+        name: "node-api",
+        kind: "Deployment",
+        stack: "nodejs",
+        ports: [3000],
+      }),
+      rec({
+        id: "py",
+        name: "python-job",
+        kind: "CronJob",
+        stack: "python",
+        schedule: "0 * * * *",
+      }),
       rec({ id: "unk", name: "legacy", kind: "Deployment", stack: "unknown" }),
     ],
     blockers: ["manual check needed"],
   };
 
   const bundle = generateArtifacts("mig-1", discovery, decomposition);
-  const byPath = new Map(bundle.artifacts.map((item) => [item.path, item.content]));
+  const byPath = new Map(
+    bundle.artifacts.map((item) => [item.path, item.content]),
+  );
 
-  assert.ok(byPath.get("docker/java/Dockerfile").includes("eclipse-temurin:21-jre-alpine"));
-  assert.ok(byPath.get("docker/dotnet/Dockerfile").includes("mcr.microsoft.com/dotnet/aspnet:8.0-alpine"));
+  assert.ok(
+    byPath
+      .get("docker/java/Dockerfile")
+      .includes("eclipse-temurin:21-jre-alpine"),
+  );
+  assert.ok(
+    byPath
+      .get("docker/dotnet/Dockerfile")
+      .includes("mcr.microsoft.com/dotnet/aspnet:8.0-alpine"),
+  );
   assert.ok(byPath.get("docker/node/Dockerfile").includes("node:22-alpine"));
   assert.ok(byPath.get("docker/py/Dockerfile").includes("python:3.12-alpine"));
-  assert.ok(byPath.get("docker/unk/Dockerfile").includes("override runtime command for legacy"));
+  assert.ok(
+    byPath
+      .get("docker/unk/Dockerfile")
+      .includes("override runtime command for legacy"),
+  );
 
   assert.ok(byPath.get("helm/values.yaml").includes('schedule: "0 * * * *"'));
   assert.ok(byPath.get("helm/values.yaml").includes("replicas: 1"));
 
   assert.ok(byPath.get("terraform/aws/main.tf").includes('provider "aws"'));
-  assert.ok(byPath.get("terraform/azure/main.tf").includes('provider "azurerm"'));
+  assert.ok(
+    byPath.get("terraform/azure/main.tf").includes('provider "azurerm"'),
+  );
   assert.ok(byPath.get("terraform/gcp/main.tf").includes('provider "google"'));
-  assert.ok(byPath.get("terraform/openstack/main.tf").includes('provider "openstack"'));
-  assert.ok(byPath.get("terraform/gcp/variables.tf").includes('variable "project_id"'));
-  assert.ok(byPath.get("terraform/openstack/variables.tf").includes('variable "auth_url"'));
+  assert.ok(
+    byPath.get("terraform/openstack/main.tf").includes('provider "openstack"'),
+  );
+  assert.ok(
+    byPath.get("terraform/gcp/variables.tf").includes('variable "project_id"'),
+  );
+  assert.ok(
+    byPath
+      .get("terraform/openstack/variables.tf")
+      .includes('variable "auth_url"'),
+  );
   assert.ok(byPath.get("reports/decomposition.md").includes("## Blockers"));
-  assert.ok(byPath.get("reports/security-baseline.md").includes("Security Baseline Notes"));
+  assert.ok(
+    byPath
+      .get("reports/security-baseline.md")
+      .includes("Security Baseline Notes"),
+  );
   assert.ok(byPath.get("reports/vm-dna.json").includes('"hostname": "vm-a"'));
 });
 
@@ -138,7 +215,13 @@ test("buildApplicationMaps and exportBundle write expected map and signoff outpu
         ports: [8080],
         dependencies: ["db.internal:5432"],
       }),
-      rec({ id: "worker", name: "worker", kind: "CronJob", stack: "python", schedule: "0 2 * * *" }),
+      rec({
+        id: "worker",
+        name: "worker",
+        kind: "CronJob",
+        stack: "python",
+        schedule: "0 2 * * *",
+      }),
     ],
     blockers: [],
   };
@@ -154,7 +237,11 @@ test("buildApplicationMaps and exportBundle write expected map and signoff outpu
 
   const bundle = generateArtifacts("mig-2", discovery, decomposition);
   const outDir = mkdtempSync(join(tmpdir(), "kubeconvert-export-"));
-  const validation = { findings: [], readyForHumanReview: true, requiresHumanSignoff: true };
+  const validation = {
+    findings: [],
+    readyForHumanReview: true,
+    requiresHumanSignoff: true,
+  };
   const audit = {
     runId: "run-1",
     startedAt: new Date().toISOString(),
@@ -162,21 +249,75 @@ test("buildApplicationMaps and exportBundle write expected map and signoff outpu
     initiatedBy: "tester",
     inputHashSha256: "hash",
   };
-  const signoffCheckpoint = { requiredApprovers: 2, approvalState: "PENDING", approvedBy: [] };
+  const signoffCheckpoint = {
+    requiredApprovers: 2,
+    approvalState: "PENDING",
+    approvedBy: [],
+  };
 
-  exportBundle(outDir, bundle, discovery, graph, decomposition, maps, validation, audit, signoffCheckpoint);
+  exportBundle(
+    outDir,
+    bundle,
+    discovery,
+    graph,
+    decomposition,
+    maps,
+    validation,
+    audit,
+    signoffCheckpoint,
+  );
 
-  assert.ok(readFileSync(join(outDir, "reports/application-map-current.md"), "utf8").includes("Current-State Application Map"));
-  assert.ok(readFileSync(join(outDir, "reports/application-map-future.md"), "utf8").includes("Future-State Application Map"));
-  assert.ok(readFileSync(join(outDir, "reports/signoff-template.md"), "utf8").includes("Human Sign-Off Checkpoint"));
-  assert.ok(readFileSync(join(outDir, "reports/blue-green-runbook.md"), "utf8").includes("Rollback"));
-  assert.ok(readFileSync(join(outDir, "reports/cutover-plan.md"), "utf8").includes("Blue/Green Cutover Plan"));
-  assert.ok(readFileSync(join(outDir, "reports/business-impact.md"), "utf8").includes("Business Impact"));
-  assert.ok(readFileSync(join(outDir, "reports/glossary.md"), "utf8").includes("KubeConvert Glossary"));
-  assert.ok(readFileSync(join(outDir, "reports/runtime-profile-window.md"), "utf8").includes("Runtime Window Profile"));
-  assert.throws(() => readFileSync(join(outDir, "reports/repository-export.json"), "utf8"));
+  assert.ok(
+    readFileSync(
+      join(outDir, "reports/application-map-current.md"),
+      "utf8",
+    ).includes("Current-State Application Map"),
+  );
+  assert.ok(
+    readFileSync(
+      join(outDir, "reports/application-map-future.md"),
+      "utf8",
+    ).includes("Future-State Application Map"),
+  );
+  assert.ok(
+    readFileSync(join(outDir, "reports/signoff-template.md"), "utf8").includes(
+      "Human Sign-Off Checkpoint",
+    ),
+  );
+  assert.ok(
+    readFileSync(
+      join(outDir, "reports/blue-green-runbook.md"),
+      "utf8",
+    ).includes("Rollback"),
+  );
+  assert.ok(
+    readFileSync(join(outDir, "reports/cutover-plan.md"), "utf8").includes(
+      "Blue/Green Cutover Plan",
+    ),
+  );
+  assert.ok(
+    readFileSync(join(outDir, "reports/business-impact.md"), "utf8").includes(
+      "Business Impact",
+    ),
+  );
+  assert.ok(
+    readFileSync(join(outDir, "reports/glossary.md"), "utf8").includes(
+      "KubeConvert Glossary",
+    ),
+  );
+  assert.ok(
+    readFileSync(
+      join(outDir, "reports/runtime-profile-window.md"),
+      "utf8",
+    ).includes("Runtime Window Profile"),
+  );
+  assert.throws(() =>
+    readFileSync(join(outDir, "reports/repository-export.json"), "utf8"),
+  );
 
-  const summaryJson = JSON.parse(readFileSync(join(outDir, "reports/migration-summary.json"), "utf8"));
+  const summaryJson = JSON.parse(
+    readFileSync(join(outDir, "reports/migration-summary.json"), "utf8"),
+  );
   assert.equal(summaryJson.audit.runId, "run-1");
   assert.equal(summaryJson.graph.nodes, graph.nodes.length);
 
@@ -207,7 +348,10 @@ function mermaidForHost(hostname) {
       scheduledJobs: [],
     },
   };
-  const maps = buildApplicationMaps({ nodes: [], edges: [] }, discovery, { recommendations: [], blockers: [] });
+  const maps = buildApplicationMaps({ nodes: [], edges: [] }, discovery, {
+    recommendations: [],
+    blockers: [],
+  });
   return maps.currentState.mermaid;
 }
 
@@ -215,8 +359,14 @@ test("buildApplicationMaps collapses mermaid ids and falls back to node", () => 
   assert.match(mermaidForHost("Foo---Bar!!!"), /^  host_foo_bar\[/m);
   assert.match(mermaidForHost("---Foo---Bar---"), /^  host_foo_bar\[/m);
   assert.match(mermaidForHost("---"), /^  host_node\[/m);
-  assert.match(mermaidForHost("A".repeat(70)), new RegExp(`^  host_${"a".repeat(64)}\\[`, "m"));
-  assert.match(mermaidForHost("a!".repeat(40)), new RegExp(`^  host_${"a_".repeat(32)}\\[`, "m"));
+  assert.match(
+    mermaidForHost("A".repeat(70)),
+    new RegExp(`^  host_${"a".repeat(64)}\\[`, "m"),
+  );
+  assert.match(
+    mermaidForHost("a!".repeat(40)),
+    new RegExp(`^  host_${"a_".repeat(32)}\\[`, "m"),
+  );
 });
 
 test("buildApplicationMaps ids a long non-prefix separator run within 500ms", () => {

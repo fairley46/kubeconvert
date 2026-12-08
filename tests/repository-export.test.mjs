@@ -3,11 +3,18 @@ import test from "node:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { planRepositoryExport, runRepositoryExport } from "../packages/engine/dist/repository-export.js";
+import {
+  planRepositoryExport,
+  runRepositoryExport,
+} from "../packages/engine/dist/repository-export.js";
 import { toErrorPayload } from "../packages/engine/dist/errors.js";
 
 const bundle = {
-  artifacts: [{ path: "a", content: "x" }, { path: "b", content: "y" }, { path: "c", content: "z" }],
+  artifacts: [
+    { path: "a", content: "x" },
+    { path: "b", content: "y" },
+    { path: "c", content: "z" },
+  ],
 };
 
 test("planRepositoryExport returns undefined without request", () => {
@@ -26,8 +33,16 @@ test("planRepositoryExport builds github actions", () => {
   assert.equal(result.dryRun, false);
   assert.equal(result.actions.length, 4);
   assert.equal(result.actions[0].status, "failed");
-  assert.ok(result.actions.some((item) => item.description.includes("Open pull request")));
-  assert.ok(result.warnings.some((item) => item.includes("Planned artifact file count: 3")));
+  assert.ok(
+    result.actions.some((item) =>
+      item.description.includes("Open pull request"),
+    ),
+  );
+  assert.ok(
+    result.warnings.some((item) =>
+      item.includes("Planned artifact file count: 3"),
+    ),
+  );
   assert.equal(result.execution?.requested, true);
   assert.equal(result.execution?.executed, false);
 });
@@ -43,7 +58,11 @@ test("planRepositoryExport builds gitlab dry-run actions by default", () => {
   assert.equal(result.dryRun, true);
   assert.equal(result.actions.length, 4);
   assert.equal(result.actions[0].status, "planned");
-  assert.ok(result.actions.some((item) => item.description.includes("Open merge request")));
+  assert.ok(
+    result.actions.some((item) =>
+      item.description.includes("Open merge request"),
+    ),
+  );
   assert.equal(result.execution?.requested, false);
   assert.equal(result.execution?.executed, false);
 });
@@ -94,7 +113,7 @@ test("planRepositoryExport rejects invalid owner and branch inputs", () => {
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_INVALID");
       return true;
-    }
+    },
   );
 
   assert.throws(
@@ -109,7 +128,7 @@ test("planRepositoryExport rejects invalid owner and branch inputs", () => {
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_INVALID");
       return true;
-    }
+    },
   );
 });
 
@@ -146,7 +165,10 @@ test("runRepositoryExport surfaces execution failure without leaking token value
   assert.equal(result.execution?.requested, true);
   assert.equal(result.execution?.executed, false);
   assert.ok(result.execution?.reason);
-  assert.equal(String(result.execution?.reason).includes("super-secret-value"), false);
+  assert.equal(
+    String(result.execution?.reason).includes("super-secret-value"),
+    false,
+  );
   assert.ok(result.actions.every((item) => item.status === "failed"));
 
   delete process.env.KUBECONVERT_ENABLE_EXPORT_EXECUTION;

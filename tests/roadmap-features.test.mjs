@@ -35,7 +35,10 @@ function recommendation(kind, name = kind.toLowerCase()) {
 test("business impact report translates technical risk into business categories", () => {
   const report = buildBusinessImpactReport({
     decomposition: {
-      recommendations: [recommendation("StatefulSet"), recommendation("Deployment", "api")],
+      recommendations: [
+        recommendation("StatefulSet"),
+        recommendation("Deployment", "api"),
+      ],
       blockers: ["manual data cutover needed"],
     },
     validation: {
@@ -57,14 +60,25 @@ test("business impact report translates technical risk into business categories"
 
   assert.equal(report.assessments.length, 4);
   assert.ok(report.topRisks.length >= 1);
-  assert.ok(report.assessments.some((item) => item.category === "customer-risk" && item.severity === "high"));
+  assert.ok(
+    report.assessments.some(
+      (item) => item.category === "customer-risk" && item.severity === "high",
+    ),
+  );
   assert.ok(renderBusinessImpactMarkdown(report).includes("Business Impact"));
 });
 
 test("business impact report supports low-risk branch", () => {
   const report = buildBusinessImpactReport({
-    decomposition: { recommendations: [recommendation("Deployment", "api")], blockers: [] },
-    validation: { findings: [], readyForHumanReview: true, requiresHumanSignoff: true },
+    decomposition: {
+      recommendations: [recommendation("Deployment", "api")],
+      blockers: [],
+    },
+    validation: {
+      findings: [],
+      readyForHumanReview: true,
+      requiresHumanSignoff: true,
+    },
     intake: {
       applicationName: "Internal Tool",
       businessOwner: "IT",
@@ -77,13 +91,21 @@ test("business impact report supports low-risk branch", () => {
     readinessUnknowns: [],
   });
 
-  assert.ok(report.assessments.some((item) => item.category === "customer-risk" && item.severity === "low"));
+  assert.ok(
+    report.assessments.some(
+      (item) => item.category === "customer-risk" && item.severity === "low",
+    ),
+  );
 });
 
 test("cutover plan generates stages and rollback simulation guidance", () => {
   const plan = buildBlueGreenCutoverPlan({
     decomposition: {
-      recommendations: [recommendation("StatefulSet"), recommendation("Deployment", "api"), recommendation("CronJob", "cleanup")],
+      recommendations: [
+        recommendation("StatefulSet"),
+        recommendation("Deployment", "api"),
+        recommendation("CronJob", "cleanup"),
+      ],
       blockers: [],
     },
     intake: {
@@ -101,7 +123,9 @@ test("cutover plan generates stages and rollback simulation guidance", () => {
   assert.equal(plan.mode, "blue-green");
   assert.ok(plan.stages.some((item) => item.id === "shift-100"));
   assert.ok(plan.rollbackSimulations.length >= 3);
-  assert.ok(renderBlueGreenCutoverPlanMarkdown(plan).includes("Rollback Simulations"));
+  assert.ok(
+    renderBlueGreenCutoverPlanMarkdown(plan).includes("Rollback Simulations"),
+  );
 });
 
 test("glossary pack renders plain-language terms", () => {
@@ -160,7 +184,11 @@ test("runtime window profile aggregates sample variance and confidence", () => {
   assert.equal(profile.sampleCount, 2);
   assert.equal(profile.windowMinutes, 15);
   assert.ok(profile.processProfiles.some((item) => item.processName === "api"));
-  assert.ok(renderRuntimeWindowProfileMarkdown(profile).includes("Runtime Window Profile"));
+  assert.ok(
+    renderRuntimeWindowProfileMarkdown(profile).includes(
+      "Runtime Window Profile",
+    ),
+  );
 });
 
 test("runtime window profile falls back to point-in-time sample when no window data exists", () => {
@@ -232,7 +260,7 @@ test("source analysis produces stack/file hints and low-confidence warnings", ()
     {
       recommendations: [],
       blockers: [],
-    }
+    },
   );
 
   assert.equal(report.componentMappings.length, 1);

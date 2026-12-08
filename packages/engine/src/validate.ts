@@ -1,16 +1,31 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ArtifactBundle, DecompositionResult, ValidationFinding, ValidationResult } from "./types.js";
+import type {
+  ArtifactBundle,
+  DecompositionResult,
+  ValidationFinding,
+  ValidationResult,
+} from "./types.js";
 
-function findArtifact(bundle: ArtifactBundle, path: string): string | undefined {
+function findArtifact(
+  bundle: ArtifactBundle,
+  path: string,
+): string | undefined {
   return bundle.artifacts.find((item) => item.path === path)?.content;
 }
 
-function addFinding(findings: ValidationFinding[], severity: "low" | "medium" | "high", message: string): void {
+function addFinding(
+  findings: ValidationFinding[],
+  severity: "low" | "medium" | "high",
+  message: string,
+): void {
   findings.push({ severity, message });
 }
 
-export function validateBundle(bundle: ArtifactBundle, decomposition: DecompositionResult): ValidationResult {
+export function validateBundle(
+  bundle: ArtifactBundle,
+  decomposition: DecompositionResult,
+): ValidationResult {
   const findings: ValidationFinding[] = [];
 
   if (decomposition.recommendations.length === 0) {
@@ -18,18 +33,29 @@ export function validateBundle(bundle: ArtifactBundle, decomposition: Decomposit
   }
 
   const values = findArtifact(bundle, "helm/values.yaml");
-  const workloadsTemplate = findArtifact(bundle, "helm/templates/workloads.yaml");
+  const workloadsTemplate = findArtifact(
+    bundle,
+    "helm/templates/workloads.yaml",
+  );
 
   if (!values) {
     addFinding(findings, "high", "Missing helm/values.yaml artifact.");
   }
 
   if (values && !values.includes("components:")) {
-    addFinding(findings, "high", "helm/values.yaml does not define components list.");
+    addFinding(
+      findings,
+      "high",
+      "helm/values.yaml does not define components list.",
+    );
   }
 
   if (!workloadsTemplate) {
-    addFinding(findings, "high", "Missing helm/templates/workloads.yaml artifact.");
+    addFinding(
+      findings,
+      "high",
+      "Missing helm/templates/workloads.yaml artifact.",
+    );
   }
 
   if (workloadsTemplate && !workloadsTemplate.includes("readinessProbe")) {
@@ -37,7 +63,11 @@ export function validateBundle(bundle: ArtifactBundle, decomposition: Decomposit
   }
 
   if (workloadsTemplate && !workloadsTemplate.includes("securityContext")) {
-    addFinding(findings, "medium", "Workload template missing explicit security contexts.");
+    addFinding(
+      findings,
+      "medium",
+      "Workload template missing explicit security contexts.",
+    );
   }
 
   for (const recommendation of decomposition.recommendations) {
@@ -50,22 +80,37 @@ export function validateBundle(bundle: ArtifactBundle, decomposition: Decomposit
     }
 
     if (!dockerfile.includes("USER app")) {
-      addFinding(findings, "medium", `${dockerfilePath} does not run as non-root user.`);
+      addFinding(
+        findings,
+        "medium",
+        `${dockerfilePath} does not run as non-root user.`,
+      );
     }
 
-    if (recommendation.kind === "StatefulSet" && recommendation.ports.length === 0) {
-      addFinding(findings, "medium", `${recommendation.componentName} is stateful but has no declared port.`);
+    if (
+      recommendation.kind === "StatefulSet" &&
+      recommendation.ports.length === 0
+    ) {
+      addFinding(
+        findings,
+        "medium",
+        `${recommendation.componentName} is stateful but has no declared port.`,
+      );
     }
 
     if (recommendation.kind === "CronJob" && !recommendation.schedule) {
-      addFinding(findings, "high", `${recommendation.componentName} is a CronJob but schedule is missing.`);
+      addFinding(
+        findings,
+        "high",
+        `${recommendation.componentName} is a CronJob but schedule is missing.`,
+      );
     }
 
     if (recommendation.confidence < 0.65) {
       addFinding(
         findings,
         "medium",
-        `${recommendation.componentName} has low decomposition confidence (${recommendation.confidence}).`
+        `${recommendation.componentName} has low decomposition confidence (${recommendation.confidence}).`,
       );
     }
   }
@@ -76,7 +121,9 @@ export function validateBundle(bundle: ArtifactBundle, decomposition: Decomposit
     }
   }
 
-  const hasHighSeverity = findings.some((finding) => finding.severity === "high");
+  const hasHighSeverity = findings.some(
+    (finding) => finding.severity === "high",
+  );
 
   return {
     findings,
@@ -122,7 +169,9 @@ export function validateBundleDirectory(bundleDir: string): ValidationResult {
   }
 
   const dockerRoot = join(bundleDir, "docker");
-  const dockerfiles = listFilesRecursive(dockerRoot).filter((file) => file.endsWith("Dockerfile"));
+  const dockerfiles = listFilesRecursive(dockerRoot).filter((file) =>
+    file.endsWith("Dockerfile"),
+  );
   if (dockerfiles.length === 0) {
     addFinding(findings, "high", "No Dockerfiles found in generated bundle.");
   }
@@ -130,11 +179,17 @@ export function validateBundleDirectory(bundleDir: string): ValidationResult {
   for (const dockerfile of dockerfiles) {
     const content = readFileSync(dockerfile, "utf8");
     if (!content.includes("USER app")) {
-      addFinding(findings, "medium", `${dockerfile} does not use non-root user.`);
+      addFinding(
+        findings,
+        "medium",
+        `${dockerfile} does not use non-root user.`,
+      );
     }
   }
 
-  const hasHighSeverity = findings.some((finding) => finding.severity === "high");
+  const hasHighSeverity = findings.some(
+    (finding) => finding.severity === "high",
+  );
 
   return {
     findings,

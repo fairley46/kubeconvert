@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 import { runCli } from "@kubeconvert/cli";
-import { toErrorPayload, toUserFacingError, sanitizeErrorDetails } from "@kubeconvert/engine";
+import {
+  toErrorPayload,
+  toUserFacingError,
+  sanitizeErrorDetails,
+} from "@kubeconvert/engine";
 import { runMcpServer } from "@kubeconvert/mcp";
 import { pathToFileURL } from "node:url";
 import { runDoctor } from "./doctor.js";
@@ -50,7 +54,9 @@ function isHelpFlag(value: string): boolean {
   return value === "--help" || value === "-h" || value === "help";
 }
 
-export async function runKubeConvert(argv: string[] = process.argv.slice(2)): Promise<number> {
+export async function runKubeConvert(
+  argv: string[] = process.argv.slice(2),
+): Promise<number> {
   if (argv.length === 0) {
     printUsage();
     return 0;
@@ -86,7 +92,10 @@ export async function runKubeConvert(argv: string[] = process.argv.slice(2)): Pr
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   runKubeConvert()
     .then((exitCode) => {
       if (exitCode !== 0) process.exit(exitCode);

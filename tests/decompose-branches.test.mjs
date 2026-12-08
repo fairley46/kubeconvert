@@ -59,10 +59,27 @@ test("decomposeRuntime covers stack fallback, unknown stack, and blocker conditi
         }),
       ],
       connections: [
-        { processName: "unknown-stack", toHost: "db.internal", toPort: 5432, protocol: "tcp" },
-        { processName: "unknown-stack", toHost: "db.internal", toPort: 5432, protocol: "tcp" },
+        {
+          processName: "unknown-stack",
+          toHost: "db.internal",
+          toPort: 5432,
+          protocol: "tcp",
+        },
+        {
+          processName: "unknown-stack",
+          toHost: "db.internal",
+          toPort: 5432,
+          protocol: "tcp",
+        },
       ],
-      scheduledJobs: [{ name: "nightly", schedule: "0 1 * * *", command: "/bin/sh -lc night worker", source: "cron" }],
+      scheduledJobs: [
+        {
+          name: "nightly",
+          schedule: "0 1 * * *",
+          command: "/bin/sh -lc night worker",
+          source: "cron",
+        },
+      ],
       source: {
         detectedStacks: ["python"],
         buildFiles: [],
@@ -78,25 +95,41 @@ test("decomposeRuntime covers stack fallback, unknown stack, and blocker conditi
   };
 
   const result = decomposeRuntime(discovery);
-  const byName = new Map(result.recommendations.map((item) => [item.componentName, item]));
+  const byName = new Map(
+    result.recommendations.map((item) => [item.componentName, item]),
+  );
 
   assert.equal(byName.get("night-worker").kind, "CronJob");
   assert.equal(byName.get("night-worker").stack, "python");
   assert.equal(byName.get("night-worker").schedule, "0 1 * * *");
-  assert.ok(result.blockers.some((item) => item.includes("both persistent writes and scheduled execution")));
+  assert.ok(
+    result.blockers.some((item) =>
+      item.includes("both persistent writes and scheduled execution"),
+    ),
+  );
 
   assert.equal(byName.get("fallback-stack").stack, "python");
   assert.equal(byName.get("fallback-stack").kind, "Deployment");
 
   assert.equal(byName.get("unknown-stack").stack, "python");
-  assert.deepEqual(byName.get("unknown-stack").dependencies, ["db.internal:5432"]);
+  assert.deepEqual(byName.get("unknown-stack").dependencies, [
+    "db.internal:5432",
+  ]);
 });
 
 test("decomposeRuntime uses unknown stack fallback and resource minimums", () => {
   const discovery = {
     runtime: {
       host: { hostname: "vm", os: "linux", distro: "RHEL", ip: "10.0.0.3" },
-      processes: [proc({ pid: 11, name: "tiny", command: "bin/tiny", cpuPercent: 0, memoryMb: 1 })],
+      processes: [
+        proc({
+          pid: 11,
+          name: "tiny",
+          command: "bin/tiny",
+          cpuPercent: 0,
+          memoryMb: 1,
+        }),
+      ],
       connections: [],
       scheduledJobs: [],
       source: {
@@ -116,6 +149,12 @@ test("decomposeRuntime uses unknown stack fallback and resource minimums", () =>
   const result = decomposeRuntime(discovery);
   assert.equal(result.recommendations.length, 1);
   assert.equal(result.recommendations[0].stack, "unknown");
-  assert.equal(result.recommendations[0].resourceRecommendation.cpuRequestMillicores, 100);
-  assert.equal(result.recommendations[0].resourceRecommendation.memoryRequestMb, 128);
+  assert.equal(
+    result.recommendations[0].resourceRecommendation.cpuRequestMillicores,
+    100,
+  );
+  assert.equal(
+    result.recommendations[0].resourceRecommendation.memoryRequestMb,
+    128,
+  );
 });

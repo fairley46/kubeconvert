@@ -72,7 +72,12 @@ function getOptionalString(args: ArgMap, key: string): string | undefined {
   return undefined;
 }
 
-function assertMatches(value: string, pattern: RegExp, message: string, hint: string): void {
+function assertMatches(
+  value: string,
+  pattern: RegExp,
+  message: string,
+  hint: string,
+): void {
   if (pattern.test(value)) return;
   throw new KubeConvertError({
     code: "INPUT_INVALID",
@@ -152,8 +157,18 @@ function parseConnection(args: ArgMap): VmConnection | undefined {
   if (!host || !user) return undefined;
 
   const port = getOptionalNumber(args, "ssh-port");
-  assertMatches(host, /^[a-zA-Z0-9_.:-]{1,255}$/, "Invalid --ssh-host value.", "Use hostname/IP characters only.");
-  assertMatches(user, /^[a-zA-Z0-9_.-]{1,64}$/, "Invalid --ssh-user value.", "Use username-safe characters only.");
+  assertMatches(
+    host,
+    /^[a-zA-Z0-9_.:-]{1,255}$/,
+    "Invalid --ssh-host value.",
+    "Use hostname/IP characters only.",
+  );
+  assertMatches(
+    user,
+    /^[a-zA-Z0-9_.-]{1,64}$/,
+    "Invalid --ssh-user value.",
+    "Use username-safe characters only.",
+  );
 
   const connection: VmConnection = {
     host,
@@ -166,7 +181,7 @@ function parseConnection(args: ArgMap): VmConnection | undefined {
       connection.privateKeyPath,
       /^[a-zA-Z0-9_./\-~]+$/,
       "Invalid --ssh-key path.",
-      "Use a local file path with letters, numbers, dash, underscore, slash, and dot."
+      "Use a local file path with letters, numbers, dash, underscore, slash, and dot.",
     );
   }
   return connection;
@@ -207,17 +222,22 @@ function parseExportRequest(args: ArgMap): RepositoryExportRequest | undefined {
     owner,
     /^[a-zA-Z0-9_.\-/]{1,128}$/,
     "Invalid --export-owner value.",
-    "Use letters, numbers, dash, underscore, dot, slash."
+    "Use letters, numbers, dash, underscore, dot, slash.",
   );
   assertMatches(
     repository,
     /^[a-zA-Z0-9_.-]{1,128}$/,
     "Invalid --export-repo value.",
-    "Use letters, numbers, dash, underscore, dot."
+    "Use letters, numbers, dash, underscore, dot.",
   );
 
   const visibility = getOptionalString(args, "export-visibility");
-  if (visibility && visibility !== "private" && visibility !== "internal" && visibility !== "public") {
+  if (
+    visibility &&
+    visibility !== "private" &&
+    visibility !== "internal" &&
+    visibility !== "public"
+  ) {
     throw new KubeConvertError({
       code: "INPUT_INVALID",
       message: `Invalid export visibility: ${visibility}`,
@@ -231,7 +251,7 @@ function parseExportRequest(args: ArgMap): RepositoryExportRequest | undefined {
       branchName,
       /^[a-zA-Z0-9_./-]{1,255}$/,
       "Invalid --export-branch value.",
-      "Use branch-safe characters only."
+      "Use branch-safe characters only.",
     );
   }
   const targetBranch = getOptionalString(args, "export-target-branch");
@@ -240,7 +260,7 @@ function parseExportRequest(args: ArgMap): RepositoryExportRequest | undefined {
       targetBranch,
       /^[a-zA-Z0-9_./-]{1,255}$/,
       "Invalid --export-target-branch value.",
-      "Use branch-safe characters only."
+      "Use branch-safe characters only.",
     );
   }
   const tokenEnv = getOptionalString(args, "export-token-env");
@@ -249,7 +269,7 @@ function parseExportRequest(args: ArgMap): RepositoryExportRequest | undefined {
       tokenEnv,
       /^[A-Z_][A-Z0-9_]{1,127}$/,
       "Invalid --export-token-env value.",
-      "Use uppercase env var format, for example GITHUB_TOKEN."
+      "Use uppercase env var format, for example GITHUB_TOKEN.",
     );
   }
   const authModeRaw = getOptionalString(args, "export-auth-mode");
@@ -306,7 +326,9 @@ function parseExportRequest(args: ArgMap): RepositoryExportRequest | undefined {
   };
 }
 
-function validateSignoffApprovers(value: number | undefined): number | undefined {
+function validateSignoffApprovers(
+  value: number | undefined,
+): number | undefined {
   if (value === undefined) return undefined;
   if (value < 1) {
     throw new KubeConvertError({
@@ -319,13 +341,17 @@ function validateSignoffApprovers(value: number | undefined): number | undefined
   return value;
 }
 
-function resolveDiscoveryMode(args: ArgMap, connection: VmConnection | undefined): DiscoveryMode {
+function resolveDiscoveryMode(
+  args: ArgMap,
+  connection: VmConnection | undefined,
+): DiscoveryMode {
   const localDiscovery = getBool(args, "local-discovery");
 
   if (localDiscovery && connection) {
     throw new KubeConvertError({
       code: "INPUT_CONFLICT",
-      message: "--local-discovery cannot be combined with SSH connection flags.",
+      message:
+        "--local-discovery cannot be combined with SSH connection flags.",
       hint: "Choose either local discovery or SSH discovery for this run.",
     });
   }
@@ -338,7 +364,11 @@ function resolveDiscoveryMode(args: ArgMap, connection: VmConnection | undefined
 function parseStrategy(args: ArgMap): MigrationStrategy | undefined {
   const strategy = getOptionalString(args, "strategy");
   if (!strategy) return undefined;
-  if (strategy === "minimal-change" || strategy === "balanced" || strategy === "aggressive-modernization") {
+  if (
+    strategy === "minimal-change" ||
+    strategy === "balanced" ||
+    strategy === "aggressive-modernization"
+  ) {
     return strategy;
   }
   throw new KubeConvertError({
@@ -353,7 +383,9 @@ async function buildRequest(args: ArgMap): Promise<MigrationRunRequest> {
   const discoveryMode = resolveDiscoveryMode(args, connection);
 
   const runtimeFileRaw = getOptionalString(args, "runtime-file");
-  const runtimeFile = runtimeFileRaw ? resolve(INVOKE_CWD, runtimeFileRaw) : undefined;
+  const runtimeFile = runtimeFileRaw
+    ? resolve(INVOKE_CWD, runtimeFileRaw)
+    : undefined;
   const runtimeSnapshot = runtimeFile ? loadSnapshot(runtimeFile) : undefined;
   const wizard = getBool(args, "wizard");
   const intakeFileRaw = getOptionalString(args, "intake-file");
@@ -361,16 +393,28 @@ async function buildRequest(args: ArgMap): Promise<MigrationRunRequest> {
   if (wizard && (intakeFileRaw || workspaceFileRaw)) {
     throw new KubeConvertError({
       code: "INPUT_CONFLICT",
-      message: "--wizard cannot be combined with --intake-file or --workspace-file.",
+      message:
+        "--wizard cannot be combined with --intake-file or --workspace-file.",
       hint: "Use either the guided wizard or file-based intake/workspace inputs.",
     });
   }
-  const intakeFile = intakeFileRaw ? resolve(INVOKE_CWD, intakeFileRaw) : undefined;
-  const workspaceFile = workspaceFileRaw ? resolve(INVOKE_CWD, workspaceFileRaw) : undefined;
+  const intakeFile = intakeFileRaw
+    ? resolve(INVOKE_CWD, intakeFileRaw)
+    : undefined;
+  const workspaceFile = workspaceFileRaw
+    ? resolve(INVOKE_CWD, workspaceFileRaw)
+    : undefined;
   const wizardResult = wizard ? await runGuidedIntakeWizard() : undefined;
-  const intake = wizardResult?.intake ?? (intakeFile ? validateBusinessIntake(loadJsonFile(intakeFile, "intake")) : undefined);
-  const workspace = wizardResult?.workspace
-    ?? (workspaceFile ? validateApplicationWorkspace(loadJsonFile(workspaceFile, "workspace")) : undefined);
+  const intake =
+    wizardResult?.intake ??
+    (intakeFile
+      ? validateBusinessIntake(loadJsonFile(intakeFile, "intake"))
+      : undefined);
+  const workspace =
+    wizardResult?.workspace ??
+    (workspaceFile
+      ? validateApplicationWorkspace(loadJsonFile(workspaceFile, "workspace"))
+      : undefined);
 
   if (!runtimeSnapshot && discoveryMode === "snapshot") {
     throw new KubeConvertError({
@@ -380,7 +424,9 @@ async function buildRequest(args: ArgMap): Promise<MigrationRunRequest> {
     });
   }
 
-  const signoffRequiredApprovers = validateSignoffApprovers(getOptionalNumber(args, "signoff-required-approvers"));
+  const signoffRequiredApprovers = validateSignoffApprovers(
+    getOptionalNumber(args, "signoff-required-approvers"),
+  );
 
   const defaultMigrationId = runtimeFile
     ? basename(runtimeFile).replace(/\.json$/i, "")
@@ -391,7 +437,10 @@ async function buildRequest(args: ArgMap): Promise<MigrationRunRequest> {
   return {
     migrationId: getString(args, "migration-id", defaultMigrationId),
     runtimeSnapshot,
-    outDir: resolve(INVOKE_CWD, getString(args, "out-dir", "artifacts/kubeconvert")),
+    outDir: resolve(
+      INVOKE_CWD,
+      getString(args, "out-dir", "artifacts/kubeconvert"),
+    ),
     discoveryMode,
     strategy: wizardResult?.strategy ?? parseStrategy(args),
     connection,
@@ -439,11 +488,15 @@ function printError(error: unknown): void {
     console.error(`- ${step}`);
   }
   if (payload.details) {
-    console.error(`Details: ${JSON.stringify(sanitizeErrorDetails(payload.details), null, 2)}`);
+    console.error(
+      `Details: ${JSON.stringify(sanitizeErrorDetails(payload.details), null, 2)}`,
+    );
   }
 }
 
-export async function runCli(argv: string[] = process.argv.slice(2)): Promise<void> {
+export async function runCli(
+  argv: string[] = process.argv.slice(2),
+): Promise<void> {
   const args = parseArgs(argv);
 
   if (getBool(args, "help")) {
@@ -463,16 +516,21 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<vo
 
   console.log(`Migration package generated at ${request.outDir}`);
   console.log(summarizeRun(result));
-  console.log("reports/executive-summary.md generated for non-technical stakeholder review.");
+  console.log(
+    "reports/executive-summary.md generated for non-technical stakeholder review.",
+  );
 
   if (result.exportResult) {
     console.log(
-      `repositoryExport provider=${result.exportResult.provider} dryRun=${result.exportResult.dryRun} actions=${result.exportResult.actions.length}`
+      `repositoryExport provider=${result.exportResult.provider} dryRun=${result.exportResult.dryRun} actions=${result.exportResult.actions.length}`,
     );
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   runCli().catch((error: unknown) => {
     printError(error);
     printUsage();

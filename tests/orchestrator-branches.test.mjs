@@ -11,7 +11,10 @@ import {
 } from "../packages/engine/dist/index.js";
 
 const fixture = JSON.parse(
-  readFileSync(new URL("../fixtures/kubeconvert/sample-runtime.json", import.meta.url), "utf8")
+  readFileSync(
+    new URL("../fixtures/kubeconvert/sample-runtime.json", import.meta.url),
+    "utf8",
+  ),
 );
 
 test("orchestrator internals hash inputs and pick adapters defensively", () => {
@@ -30,9 +33,21 @@ test("orchestrator internals hash inputs and pick adapters defensively", () => {
   });
   assert.equal(pickedSsh.name, "ssh-readonly");
   assert.equal(pickedSnapshot.name, "snapshot");
-  assert.equal(__orchestratorTestables.pickAdapter({ migrationId: "m3", mode: "local" }).name, "local-readonly");
-  assert.equal(__orchestratorTestables.pickAdapter({ migrationId: "m4", mode: "ssh" }).name, "ssh-readonly");
-  assert.equal(__orchestratorTestables.pickAdapter({ migrationId: "m5", mode: "snapshot" }).name, "snapshot");
+  assert.equal(
+    __orchestratorTestables.pickAdapter({ migrationId: "m3", mode: "local" })
+      .name,
+    "local-readonly",
+  );
+  assert.equal(
+    __orchestratorTestables.pickAdapter({ migrationId: "m4", mode: "ssh" })
+      .name,
+    "ssh-readonly",
+  );
+  assert.equal(
+    __orchestratorTestables.pickAdapter({ migrationId: "m5", mode: "snapshot" })
+      .name,
+    "snapshot",
+  );
 
   const signoff = __orchestratorTestables.buildSignoffCheckpoint({
     migrationId: "m3",
@@ -79,7 +94,11 @@ test("runMigrationPipeline marks vendor-owned workloads as advisory-only blocker
     },
   });
 
-  assert.ok(result.decomposition.blockers.some((item) => item.includes("Vendor-owned application detected")));
+  assert.ok(
+    result.decomposition.blockers.some((item) =>
+      item.includes("Vendor-owned application detected"),
+    ),
+  );
   rmSync(outDir, { recursive: true, force: true });
 });
 
@@ -95,6 +114,6 @@ test("runMigrationPipeline rejects snapshot mode without runtime", async () => {
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_MISSING");
       return true;
-    }
+    },
   );
 });

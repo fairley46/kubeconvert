@@ -21,10 +21,23 @@ function prepBundleDir(label = "strat-exec-") {
   mkdirSync(join(dir, "reports"), { recursive: true });
   writeFileSync(
     join(dir, "reports/migration-summary.json"),
-    JSON.stringify({ workloadCount: 3, blockers: [], validation: { findings: [] }, strategy: "balanced" }, null, 2),
-    "utf8"
+    JSON.stringify(
+      {
+        workloadCount: 3,
+        blockers: [],
+        validation: { findings: [] },
+        strategy: "balanced",
+      },
+      null,
+      2,
+    ),
+    "utf8",
   );
-  writeFileSync(join(dir, "reports/readiness.json"), JSON.stringify({ score: 88 }, null, 2), "utf8");
+  writeFileSync(
+    join(dir, "reports/readiness.json"),
+    JSON.stringify({ score: 88 }, null, 2),
+    "utf8",
+  );
   return dir;
 }
 
@@ -48,9 +61,15 @@ test("execution workflow lifecycle: init -> review -> approve -> preflight -> ex
   });
   assert.equal(reviewed.state, "APPROVAL_PENDING");
 
-  const approvedOnce = registerExecutionApproval({ bundleDir, by: "approver-1" });
+  const approvedOnce = registerExecutionApproval({
+    bundleDir,
+    by: "approver-1",
+  });
   assert.equal(approvedOnce.approvals.length, 1);
-  const approvedTwice = registerExecutionApproval({ bundleDir, by: "approver-2" });
+  const approvedTwice = registerExecutionApproval({
+    bundleDir,
+    by: "approver-2",
+  });
   assert.equal(approvedTwice.approvals.length, 2);
 
   const preflight = runExecutionPreflight({ bundleDir });
@@ -59,7 +78,9 @@ test("execution workflow lifecycle: init -> review -> approve -> preflight -> ex
 
   const executed = startExecution({ bundleDir });
   assert.equal(executed.state, "COMPLETED");
-  assert.ok(executed.executionSteps.every((step) => step.status === "completed"));
+  assert.ok(
+    executed.executionSteps.every((step) => step.status === "completed"),
+  );
 
   const loaded = loadExecutionJob(bundleDir);
   assert.equal(loaded.state, "COMPLETED");
@@ -69,7 +90,11 @@ test("execution workflow lifecycle: init -> review -> approve -> preflight -> ex
 
 test("execution workflow handles revision requests and preflight failures", () => {
   const bundleDir = prepBundleDir("strat-exec-fail-");
-  writeFileSync(join(bundleDir, "reports/readiness.json"), JSON.stringify({ score: 40 }, null, 2), "utf8");
+  writeFileSync(
+    join(bundleDir, "reports/readiness.json"),
+    JSON.stringify({ score: 40 }, null, 2),
+    "utf8",
+  );
 
   initExecutionWorkflow({
     migrationId: "mig-b",
@@ -94,7 +119,10 @@ test("execution workflow handles revision requests and preflight failures", () =
   });
   registerExecutionApproval({ bundleDir, by: "approver-1" });
   registerExecutionApproval({ bundleDir, by: "approver-2" });
-  const preflight = runExecutionPreflight({ bundleDir, requireExportExecution: true });
+  const preflight = runExecutionPreflight({
+    bundleDir,
+    requireExportExecution: true,
+  });
   assert.equal(preflight.state, "FAILED");
   assert.ok(preflight.preflightChecks.some((check) => !check.passed));
 
@@ -108,12 +136,20 @@ test("execution workflow supports pause and rollback controls", () => {
     bundleDir,
     targetEnvironment: "stage-eu-west1",
   });
-  submitExecutionReview({ bundleDir, by: "reviewer", decision: "accept", notes: "ok" });
+  submitExecutionReview({
+    bundleDir,
+    by: "reviewer",
+    decision: "accept",
+    notes: "ok",
+  });
   registerExecutionApproval({ bundleDir, by: "approver-1" });
   registerExecutionApproval({ bundleDir, by: "approver-2" });
   runExecutionPreflight({ bundleDir });
 
-  const pausedByStep = startExecution({ bundleDir, pauseAfterStepId: "shift-traffic-25" });
+  const pausedByStep = startExecution({
+    bundleDir,
+    pauseAfterStepId: "shift-traffic-25",
+  });
   assert.equal(pausedByStep.state, "PAUSED_FOR_REVIEW");
 
   const resumed = startExecution({ bundleDir });
@@ -121,8 +157,15 @@ test("execution workflow supports pause and rollback controls", () => {
 
   // Trigger rollback from failed state path.
   resumed.state = "FAILED";
-  writeFileSync(join(bundleDir, "reports/execution-job.json"), JSON.stringify(resumed, null, 2), "utf8");
-  const rolledBack = triggerRollback({ bundleDir, reason: "Manual rollback drill" });
+  writeFileSync(
+    join(bundleDir, "reports/execution-job.json"),
+    JSON.stringify(resumed, null, 2),
+    "utf8",
+  );
+  const rolledBack = triggerRollback({
+    bundleDir,
+    reason: "Manual rollback drill",
+  });
   assert.equal(rolledBack.state, "FAILED");
   assert.ok(rolledBack.executionSteps.some((step) => step.id === "rollback"));
 
@@ -143,7 +186,7 @@ test("execution workflow rejects invalid transitions", () => {
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_CONFLICT");
       return true;
-    }
+    },
   );
 
   assert.throws(
@@ -152,7 +195,7 @@ test("execution workflow rejects invalid transitions", () => {
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_CONFLICT");
       return true;
-    }
+    },
   );
 
   rmSync(bundleDir, { recursive: true, force: true });
@@ -172,7 +215,7 @@ test("execution workflow handles missing bundle and workflow file errors", () =>
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "INPUT_INVALID");
       return true;
-    }
+    },
   );
 
   const existingBundle = prepBundleDir("strat-missing-job-");
@@ -183,17 +226,21 @@ test("execution workflow handles missing bundle and workflow file errors", () =>
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "FILE_READ_FAILED");
       return true;
-    }
+    },
   );
 
-  writeFileSync(join(existingBundle, "reports/execution-job.json"), "{not-json", "utf8");
+  writeFileSync(
+    join(existingBundle, "reports/execution-job.json"),
+    "{not-json",
+    "utf8",
+  );
   assert.throws(
     () => loadExecutionJob(existingBundle),
     (error) => {
       const payload = toErrorPayload(error);
       assert.equal(payload.code, "JSON_PARSE_FAILED");
       return true;
-    }
+    },
   );
 
   rmSync(existingBundle, { recursive: true, force: true });
@@ -206,14 +253,27 @@ test("execution workflow handles readiness parse edge cases and pause running st
     bundleDir,
     targetEnvironment: "stage-us",
   });
-  submitExecutionReview({ bundleDir, by: "reviewer", decision: "accept", notes: "ok" });
+  submitExecutionReview({
+    bundleDir,
+    by: "reviewer",
+    decision: "accept",
+    notes: "ok",
+  });
   registerExecutionApproval({ bundleDir, by: "approver-1" });
   registerExecutionApproval({ bundleDir, by: "approver-2" });
 
-  writeFileSync(join(bundleDir, "reports/readiness.json"), JSON.stringify({ score: "88" }, null, 2), "utf8");
+  writeFileSync(
+    join(bundleDir, "reports/readiness.json"),
+    JSON.stringify({ score: "88" }, null, 2),
+    "utf8",
+  );
   const nonNumericReadiness = runExecutionPreflight({ bundleDir });
   assert.equal(nonNumericReadiness.state, "FAILED");
-  assert.ok(nonNumericReadiness.preflightChecks.some((check) => check.id === "readiness-score" && !check.passed));
+  assert.ok(
+    nonNumericReadiness.preflightChecks.some(
+      (check) => check.id === "readiness-score" && !check.passed,
+    ),
+  );
 
   // Verify malformed readiness JSON is also handled defensively.
   const malformedBundleDir = prepBundleDir("strat-exec-edge-malformed-");
@@ -222,18 +282,42 @@ test("execution workflow handles readiness parse edge cases and pause running st
     bundleDir: malformedBundleDir,
     targetEnvironment: "stage-us",
   });
-  submitExecutionReview({ bundleDir: malformedBundleDir, by: "reviewer", decision: "accept", notes: "ok" });
-  registerExecutionApproval({ bundleDir: malformedBundleDir, by: "approver-1" });
-  registerExecutionApproval({ bundleDir: malformedBundleDir, by: "approver-2" });
-  writeFileSync(join(malformedBundleDir, "reports/readiness.json"), "{malformed", "utf8");
-  const malformedReadiness = runExecutionPreflight({ bundleDir: malformedBundleDir });
+  submitExecutionReview({
+    bundleDir: malformedBundleDir,
+    by: "reviewer",
+    decision: "accept",
+    notes: "ok",
+  });
+  registerExecutionApproval({
+    bundleDir: malformedBundleDir,
+    by: "approver-1",
+  });
+  registerExecutionApproval({
+    bundleDir: malformedBundleDir,
+    by: "approver-2",
+  });
+  writeFileSync(
+    join(malformedBundleDir, "reports/readiness.json"),
+    "{malformed",
+    "utf8",
+  );
+  const malformedReadiness = runExecutionPreflight({
+    bundleDir: malformedBundleDir,
+  });
   assert.equal(malformedReadiness.state, "FAILED");
 
   // Force EXECUTING with one running step to cover pause path behavior.
   malformedReadiness.state = "EXECUTING";
   malformedReadiness.executionSteps[0].status = "running";
-  writeFileSync(join(malformedBundleDir, "reports/execution-job.json"), JSON.stringify(malformedReadiness, null, 2), "utf8");
-  const paused = pauseExecution({ bundleDir: malformedBundleDir, reason: "Manual checkpoint" });
+  writeFileSync(
+    join(malformedBundleDir, "reports/execution-job.json"),
+    JSON.stringify(malformedReadiness, null, 2),
+    "utf8",
+  );
+  const paused = pauseExecution({
+    bundleDir: malformedBundleDir,
+    reason: "Manual checkpoint",
+  });
   assert.equal(paused.state, "PAUSED_FOR_REVIEW");
   assert.equal(paused.executionSteps[0].status, "paused");
   assert.equal(paused.executionSteps[0].details, "Manual checkpoint");
@@ -255,9 +339,9 @@ test("revision diff highlights migration summary changes", () => {
         strategy: "minimal-change",
       },
       null,
-      2
+      2,
     ),
-    "utf8"
+    "utf8",
   );
 
   const diff = diffPlanRevisions(older, newer);
@@ -272,7 +356,11 @@ test("revision diff highlights migration summary changes", () => {
 test("revision diff handles invalid JSON inputs defensively", () => {
   const older = prepBundleDir("strat-rev-invalid-old-");
   const newer = prepBundleDir("strat-rev-invalid-new-");
-  writeFileSync(join(older, "reports/migration-summary.json"), "{invalid", "utf8");
+  writeFileSync(
+    join(older, "reports/migration-summary.json"),
+    "{invalid",
+    "utf8",
+  );
 
   const diff = diffPlanRevisions(older, newer);
   assert.ok(diff.changes.length > 0);
